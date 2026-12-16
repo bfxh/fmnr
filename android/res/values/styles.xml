@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="AppTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#FAFAF7</item>
+        <item name="android:colorBackground">#FAFAF7</item>
+        <item name="android:statusBarColor">#FAFAF7</item>
+        <item name="android:navigationBarColor">#FAFAF7</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:colorAccent">#2F6F5E</item>
+        <item name="android:colorControlActivated">#2F6F5E</item>
+        <item name="android:textColorPrimary">#262626</item>
+    </style>
+
+    <style name="ShareTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:backgroundDimEnabled">false</item>
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
+</resources>

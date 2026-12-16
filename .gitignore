@@ -10,3 +10,8 @@ plugins/*/target/
 
 # 临时
 *.tmp
+
+# Android 构建中间产物（APK 作为分发件保留）
+android/build/
+*.class
+*.dex
