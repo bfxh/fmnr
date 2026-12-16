@@ -13,7 +13,7 @@ import android.provider.OpenableColumns;
 import java.io.File;
 import java.io.FileNotFoundException;
 
-/** 只读、仅本应用可授权访问：把 cache/remote、cache/outbox 与兜底下载目录里的文件交给系统查看器打开。 */
+/** 只读、仅本应用可授权访问：cache/remote、cache/outbox、兜底下载目录，以及手机存储里的本地文件。 */
 public class FileOpenProvider extends ContentProvider {
     @Override
     public boolean onCreate() {
@@ -24,6 +24,29 @@ public class FileOpenProvider extends ContentProvider {
         Context ctx = getContext();
         if (ctx == null) throw new FileNotFoundException("无上下文");
         java.util.List<String> seg = uri.getPathSegments();
+        // content://dev.fmnr.hub.files/local?p=<绝对路径>：用于打开/分享手机里的任意文件（受存储根目录约束）。
+        if (seg != null && seg.size() == 1 && "local".equals(seg.get(0))) {
+            String raw = uri.getQueryParameter("p");
+            if (raw == null || raw.isEmpty()) throw new FileNotFoundException("缺少路径");
+            try {
+                File f = new File(raw).getCanonicalFile();
+                boolean allowed = false;
+                for (Storage.Volume v : Storage.volumes(ctx)) {
+                    String root = v.root.getCanonicalPath();
+                    if (f.getPath().equals(root) || f.getPath().startsWith(root + File.separator)) {
+                        allowed = true;
+                        break;
+                    }
+                }
+                if (!allowed) throw new FileNotFoundException("文件不可访问");
+                if (!f.isFile()) throw new FileNotFoundException("文件不存在");
+                return f;
+            } catch (FileNotFoundException e) {
+                throw e;
+            } catch (Exception e) {
+                throw new FileNotFoundException("路径不合法");
+            }
+        }
         if (seg == null || seg.size() != 2) throw new FileNotFoundException("路径不对");
         String key = seg.get(0);
         String name = seg.get(1);
@@ -62,7 +85,13 @@ public class FileOpenProvider extends ContentProvider {
 
     @Override
     public String getType(Uri uri) {
-        return HubConn.guessMime(uri.getLastPathSegment() == null ? "" : uri.getLastPathSegment());
+        String path = uri.getLastPathSegment();
+        if (path == null) path = "";
+        if ("local".equals(path)) {
+            String raw = uri.getQueryParameter("p");
+            if (raw != null) path = raw;
+        }
+        return HubConn.guessMime(path);
     }
 
     @Override

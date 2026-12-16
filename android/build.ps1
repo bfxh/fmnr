@@ -1,4 +1,4 @@
-# 构建「终 · 中转站」安卓 APK（只用 JDK + Android SDK build-tools，不需要 Gradle）
+# 构建「终」安卓 APK（只用 JDK + Android SDK build-tools，不需要 Gradle）
 # 用法： pwsh .\build.ps1
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -24,7 +24,7 @@ New-Item -ItemType Directory -Force "$build\gen", "$build\classes", "$build\dex"
 if ($LASTEXITCODE -ne 0) { throw 'aapt2 compile 失败' }
 & "$($bt.FullName)\aapt2.exe" link -o "$build\base.apk" -I $androidJar --manifest "$root\AndroidManifest.xml" `
     -R "$build\res.zip" --java "$build\gen" --min-sdk-version 26 --target-sdk-version 34 `
-    --version-code 2 --version-name 0.2.0 --auto-add-overlay
+    --version-code 3 --version-name 0.3.0 --auto-add-overlay
 if ($LASTEXITCODE -ne 0) { throw 'aapt2 link 失败' }
 
 $srcs = @()

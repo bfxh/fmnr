@@ -29,7 +29,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * 华为中转站式悬浮小窗（所有安卓通用）：白色圆气泡「终」，点开是最近中转条目；
+ * 华为中转站式玻璃悬浮小窗（所有安卓通用）：68dp 圆泡「终 · 拖入」，点开是最近中转条目；
  * 可拖动、接收从其他应用拖进来的文件/文字（DragEvent + ClipData），也可从分享菜单加入。
  */
 public final class HubOverlay {
@@ -56,12 +56,12 @@ public final class HubOverlay {
     private boolean expanded;
     private boolean added;
 
-    private static final int C_BG = 0xFFFDFDFB;
-    private static final int C_STROKE = 0xFFE7E5DF;
-    private static final int C_TEXT = 0xFF2B2B2B;
-    private static final int C_SUB = 0xFF8A8882;
-    private static final int C_GREEN = 0xFF3FAE7A;
-    private static final int C_GRAY = 0xFFC9C7C1;
+    private static final int C_BG = 0xF2FFFFFF;
+    private static final int C_STROKE = 0xE6FFFFFF;
+    private static final int C_TEXT = Glass.TEXT;
+    private static final int C_SUB = Glass.SUB;
+    private static final int C_GREEN = Glass.GREEN;
+    private static final int C_GRAY = Glass.GRAY;
 
     private final BroadcastReceiver receiver = new BroadcastReceiver() {
         @Override
@@ -93,39 +93,58 @@ public final class HubOverlay {
         return g;
     }
 
+    private GradientDrawable dragBg() {
+        GradientDrawable g = new GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                new int[]{0x4D0A84FF, 0x330A84FF});
+        g.setCornerRadius(dp(18));
+        g.setStroke(Math.max(1, dp(1.5f)), 0xFF0A84FF);
+        return g;
+    }
+
     private void build() {
         Context ctx = svc;
 
         root = new FrameLayout(ctx);
 
-        // 收起状态：白色圆气泡
+        // 收起状态：玻璃圆泡「终」，可直接接收拖入
         bubble = new FrameLayout(ctx);
-        bubble.setBackground(roundBg(C_BG, 28, C_STROKE));
-        bubble.setElevation(dp(6));
+        bubble.setBackground(Glass.chrome(ctx, 34));
+        bubble.setElevation(dp(8));
+        LinearLayout bubbleCol = new LinearLayout(ctx);
+        bubbleCol.setOrientation(LinearLayout.VERTICAL);
+        bubbleCol.setGravity(Gravity.CENTER);
         TextView mark = new TextView(ctx);
         mark.setText("终");
-        mark.setTextColor(C_TEXT);
-        mark.setTextSize(TypedValue.COMPLEX_UNIT_SP, 19);
-        mark.setTypeface(Typeface.DEFAULT_BOLD);
+        mark.setTextColor(Glass.TEXT);
+        mark.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
+        mark.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         mark.setGravity(Gravity.CENTER);
-        bubble.addView(mark, new FrameLayout.LayoutParams(dp(56), dp(56)));
+        bubbleCol.addView(mark);
+        TextView dropHint = new TextView(ctx);
+        dropHint.setText("拖入");
+        dropHint.setTextColor(Glass.BLUE);
+        dropHint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 8.5f);
+        dropHint.setGravity(Gravity.CENTER);
+        bubbleCol.addView(dropHint);
+        bubble.addView(bubbleCol, new FrameLayout.LayoutParams(dp(68), dp(68)));
 
         dot = new View(ctx);
-        dot.setBackground(roundBg(C_GRAY, 4, 0));
+        dot.setBackground(Glass.circle(ctx, Glass.GRAY));
         FrameLayout.LayoutParams dlp = new FrameLayout.LayoutParams(dp(9), dp(9));
         dlp.gravity = Gravity.TOP | Gravity.END;
-        dlp.topMargin = dp(5);
-        dlp.rightMargin = dp(5);
+        dlp.topMargin = dp(7);
+        dlp.rightMargin = dp(7);
         bubble.addView(dot, dlp);
 
-        root.addView(bubble, new FrameLayout.LayoutParams(dp(56), dp(56)));
+        root.addView(bubble, new FrameLayout.LayoutParams(dp(68), dp(68)));
         bubble.setOnTouchListener(new BubbleTouch());
 
-        // 展开状态：白色小卡片
+        // 展开状态：玻璃小卡片
         panel = new LinearLayout(ctx);
         panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setBackground(roundBg(C_BG, 18, C_STROKE));
-        panel.setElevation(dp(8));
+        panel.setBackground(Glass.chrome(ctx, 24));
+        panel.setElevation(dp(10));
         panel.setPadding(dp(14), dp(12), dp(14), dp(12));
         panel.setVisibility(View.GONE);
 
@@ -133,18 +152,18 @@ public final class HubOverlay {
         header.setOrientation(LinearLayout.HORIZONTAL);
         header.setGravity(Gravity.CENTER_VERTICAL);
         headerDot = new View(ctx);
-        headerDot.setBackground(roundBg(C_GRAY, 4, 0));
+        headerDot.setBackground(Glass.circle(ctx, Glass.GRAY));
         LinearLayout.LayoutParams hdlp = new LinearLayout.LayoutParams(dp(8), dp(8));
         hdlp.rightMargin = dp(7);
         header.addView(headerDot, hdlp);
         TextView title = new TextView(ctx);
         title.setText("中转站");
-        title.setTextColor(C_TEXT);
-        title.setTypeface(Typeface.DEFAULT_BOLD);
-        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        title.setTextColor(Glass.TEXT);
+        title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f);
         header.addView(title);
         statusView = new TextView(ctx);
-        statusView.setTextColor(C_SUB);
+        statusView.setTextColor(Glass.SUB);
         statusView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
         statusView.setSingleLine(true);
         statusView.setEllipsize(TextUtils.TruncateAt.END);
@@ -153,15 +172,15 @@ public final class HubOverlay {
         header.addView(statusView, slp);
         TextView collapse = new TextView(ctx);
         collapse.setText("收起");
-        collapse.setTextColor(C_SUB);
-        collapse.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        collapse.setTextColor(Glass.BLUE);
+        collapse.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
         collapse.setPadding(dp(8), dp(4), 0, dp(4));
         collapse.setOnClickListener(v -> setExpanded(false));
         header.addView(collapse);
         panel.addView(header);
 
         View divider = new View(ctx);
-        divider.setBackgroundColor(0xFFF0EEE9);
+        divider.setBackgroundColor(0x1A1C1C1E);
         LinearLayout.LayoutParams divlp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1));
         divlp.topMargin = dp(8);
         divlp.bottomMargin = dp(4);
@@ -172,8 +191,8 @@ public final class HubOverlay {
         panel.addView(list, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
         TextView hint = new TextView(ctx);
-        hint.setText("把文件拖到这里，或从分享菜单选「终 · 中转站」");
-        hint.setTextColor(C_SUB);
+        hint.setText("把照片/视频/任意文件拖到这里；没连电脑也先存着，连上自动发。");
+        hint.setTextColor(Glass.SUB);
         hint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
         hint.setPadding(0, dp(6), 0, 0);
         panel.addView(hint);
@@ -186,18 +205,22 @@ public final class HubOverlay {
                 case DragEvent.ACTION_DRAG_STARTED:
                     return true;
                 case DragEvent.ACTION_DRAG_ENTERED:
-                    panel.setBackground(roundBg(0xFFFFFFFF, 18, 0xFFBFBDB6));
+                    panel.setBackground(dragBg());
+                    bubble.setBackground(dragBg());
                     setExpanded(true);
                     return true;
                 case DragEvent.ACTION_DRAG_EXITED:
-                    panel.setBackground(roundBg(C_BG, 18, C_STROKE));
+                    panel.setBackground(Glass.chrome(svc, 24));
+                    bubble.setBackground(Glass.chrome(svc, 34));
                     return true;
                 case DragEvent.ACTION_DROP:
-                    panel.setBackground(roundBg(C_BG, 18, C_STROKE));
+                    panel.setBackground(Glass.chrome(svc, 24));
+                    bubble.setBackground(Glass.chrome(svc, 34));
                     svc.dropClipData(event.getClipData());
                     return true;
                 case DragEvent.ACTION_DRAG_ENDED:
-                    panel.setBackground(roundBg(C_BG, 18, C_STROKE));
+                    panel.setBackground(Glass.chrome(svc, 24));
+                    bubble.setBackground(Glass.chrome(svc, 34));
                     return true;
                 default:
                     return true;
@@ -207,7 +230,7 @@ public final class HubOverlay {
 
     public void show() {
         if (wm == null || added) return;
-        bubbleX = Math.max(0, screenW - dp(72));
+        bubbleX = Math.max(0, screenW - dp(84));
         bubbleY = dp(190);
         lp = new WindowManager.LayoutParams(
                 WindowManager.LayoutParams.WRAP_CONTENT,
@@ -254,8 +277,8 @@ public final class HubOverlay {
             if (!added) return;
             boolean online = svc.isOnline();
             int color = online ? C_GREEN : C_GRAY;
-            dot.setBackground(roundBg(color, 4, 0));
-            headerDot.setBackground(roundBg(color, 4, 0));
+            dot.setBackground(Glass.circle(svc, color));
+            headerDot.setBackground(Glass.circle(svc, color));
             statusView.setText(svc.stateText());
             rebuildList();
         });
@@ -267,8 +290,8 @@ public final class HubOverlay {
         List<StageItem> items = svc.stages();
         if (items.isEmpty()) {
             TextView empty = new TextView(svc);
-            empty.setText("还没有东西。长按文件拖进这个卡片，或在别的应用里分享过来。");
-            empty.setTextColor(C_SUB);
+            empty.setText("还没有东西。把照片/视频/任意文件拖进小窗，或在别的应用里分享过来；没连电脑也会先存着。");
+            empty.setTextColor(Glass.SUB);
             empty.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
             empty.setPadding(0, dp(6), 0, dp(4));
             list.addView(empty);
@@ -354,8 +377,8 @@ public final class HubOverlay {
                     if (moved) {
                         int nx = (int) (startX + dx);
                         int ny = (int) (startY + dy);
-                        nx = Math.max(0, Math.min(screenW - dp(56), nx));
-                        ny = Math.max(0, Math.min(screenH - dp(56), ny));
+                        nx = Math.max(0, Math.min(screenW - dp(68), nx));
+                        ny = Math.max(0, Math.min(screenH - dp(68), ny));
                         lp.x = nx;
                         lp.y = ny;
                         bubbleX = nx;
