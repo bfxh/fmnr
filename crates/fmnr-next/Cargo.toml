@@ -1,0 +1,53 @@
+[package]
+name = "fmnr-next"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "终 v2：一个尽量简单的文件管理器（本地优先、文件夹优先、搜索加速）"
+
+[[bin]]
+name = "zhong"
+path = "src/main.rs"
+
+[dependencies]
+eframe.workspace = true
+egui.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+fmnr-hub = { path = "../fmnr-hub" }
+fmnr-gesture = { path = "../fmnr-gesture" }
+dirs = "7.0.0"
+encoding_rs = "0.8"
+walkdir = "2.5"
+trash = "5.2"
+time = { version = "0.3", features = ["local-offset", "formatting"] }
+image = { version = "0.25", default-features = false, features = [
+    "bmp",
+    "gif",
+    "jpeg",
+    "png",
+    "tiff",
+    "webp",
+] }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62.2", features = [
+    "Foundation",
+    "Globalization",
+    "Graphics_Imaging",
+    "Media_Ocr",
+    "Storage",
+    "Storage_Streams",
+    "Win32_Foundation",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Com",
+    "Win32_System_SystemInformation",
+    "Win32_System_Threading",
+    "Win32_System_WinRT",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
