@@ -251,9 +251,16 @@ public class HubService extends Service {
         try {
             JSONArray arr = new JSONArray(prefs.stageJson());
             for (int i = 0; i < arr.length() && i < MAX_STAGE; i++) {
-                stages.add(StageItem.fromJson(arr.getJSONObject(i)));
+                StageItem s = StageItem.fromJson(arr.getJSONObject(i));
+                if (!s.isIncoming() && (s.status == null || s.status.isEmpty())) s.status = "待发";
+                stages.add(s);
             }
         } catch (Exception ignored) {
+        }
+        // 重启后把仍是「待发」的条目自动放回队列：离线也能先放在中转站，等连上电脑再发。
+        for (int i = stages.size() - 1; i >= 0; i--) {
+            StageItem s = stages.get(i);
+            if (!s.isIncoming() && "待发".equals(s.status)) outQueue.offer(s);
         }
     }
 
@@ -271,7 +278,7 @@ public class HubService extends Service {
         stages.add(0, s);
         while (stages.size() > MAX_STAGE) {
             StageItem old = stages.remove(stages.size() - 1);
-            if (StageItem.KIND_FILE_OUT.equals(old.kind) && !"已发".equals(old.status)) {
+            if (StageItem.KIND_FILE_OUT.equals(old.kind) && !old.keep && !"已发".equals(old.status)) {
                 new File(old.path).delete();
             }
         }
@@ -291,7 +298,7 @@ public class HubService extends Service {
 
     public void clearStage() {
         for (StageItem s : stages) {
-            if (StageItem.KIND_FILE_OUT.equals(s.kind)) new File(s.path).delete();
+            if (StageItem.KIND_FILE_OUT.equals(s.kind) && !s.keep) new File(s.path).delete();
         }
         stages.clear();
         broadcastStage();
@@ -351,15 +358,56 @@ public class HubService extends Service {
         }, "hub-stage").start();
     }
 
+    /** 文件管理器里长按「放入中转站」：直接引用原文件、不复制缓存；离线时也能先暂存。 */
+    public void stageLocalAsync(File file, boolean autoSend) {
+        if (file == null || !file.isFile()) {
+            toast("文件不存在，无法放入中转站");
+            return;
+        }
+        StageItem s = new StageItem();
+        s.kind = StageItem.KIND_FILE_OUT;
+        s.path = file.getAbsolutePath();
+        s.name = file.getName();
+        s.size = file.length();
+        s.time = System.currentTimeMillis();
+        s.status = "待发";
+        s.keep = true;
+        addStage(s);
+        if (autoSend) outQueue.offer(s);
+        toast("已放入中转站：" + s.name);
+    }
+
     public void dropClipData(ClipData data) {
         if (data == null) return;
         for (int i = 0; i < data.getItemCount(); i++) {
             ClipData.Item item = data.getItemAt(i);
             if (item == null) continue;
             Uri uri = item.getUri();
+            if (uri == null && item.getIntent() != null) {
+                Intent data1 = item.getIntent();
+                uri = data1.getData();
+                if (uri == null) {
+                    Object stream = data1.getParcelableExtra(Intent.EXTRA_STREAM);
+                    if (stream instanceof Uri) uri = (Uri) stream;
+                }
+            }
             CharSequence text = item.getText();
+            if (uri == null && text != null) {
+                String t = text.toString().trim();
+                if (t.startsWith("content://") || t.startsWith("file://")) {
+                    try {
+                        uri = Uri.parse(t);
+                    } catch (Exception ignored) {
+                    }
+                }
+            }
             if (uri != null) {
-                stageUriAsync(uri, prefs.autoSend());
+                File local = localFileFromUri(uri);
+                if (local != null) {
+                    stageLocalAsync(local, prefs.autoSend());
+                } else {
+                    stageUriAsync(uri, prefs.autoSend());
+                }
             } else if (text != null) {
                 String t = text.toString();
                 if (t.startsWith(HubOverlay.RESEND_PREFIX)) {
@@ -431,16 +479,36 @@ public class HubService extends Service {
         boolean auto = prefs.autoSend();
         int n = 0;
         for (Uri u : uris) {
-            stageUriAsync(u, auto);
+            File local = localFileFromUri(u);
+            if (local != null) {
+                stageLocalAsync(local, auto);
+            } else {
+                stageUriAsync(u, auto);
+            }
             n++;
         }
         toast("已加入中转站：" + n + " 个文件");
     }
 
+    /** 本机文件管理器拖入用的 content://dev.fmnr.hub.files/local?p=...：直接引用原文件，不复制缓存。 */
+    private static File localFileFromUri(Uri uri) {
+        try {
+            if (uri == null || !"dev.fmnr.hub.files".equals(uri.getAuthority())) return null;
+            if (uri.getPathSegments() == null || uri.getPathSegments().size() != 1
+                    || !"local".equals(uri.getPathSegments().get(0))) return null;
+            String p = uri.getQueryParameter("p");
+            if (p == null || p.isEmpty()) return null;
+            File f = new File(p);
+            return f.isFile() ? f : null;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     // ---------- 发送队列 ----------
 
     private boolean waitOnline(long maxMs) {
-        long deadline = System.currentTimeMillis() + maxMs;
+        long deadline = maxMs > 0 ? System.currentTimeMillis() + maxMs : Long.MAX_VALUE;
         while (running && System.currentTimeMillis() < deadline) {
             if (online && conn != null) return true;
             try {
@@ -463,7 +531,8 @@ public class HubService extends Service {
             if (item.isIncoming()) continue;
             boolean sent = false;
             for (int attempt = 0; attempt < 2 && running && !sent; attempt++) {
-                if (!waitOnline(60000)) break;
+                // 未连接时一直等：离线也先留在中转站，连上电脑自动发，不标失败。
+                if (!waitOnline(0)) break;
                 HubConn c = conn;
                 if (c == null) continue;
                 try {
@@ -484,8 +553,13 @@ public class HubService extends Service {
                     }
                 }
             }
+            if (!running && !sent) {
+                item.status = "待发";
+                broadcastStage();
+                break;
+            }
             item.status = sent ? "已发" : "失败";
-            if (sent && StageItem.KIND_FILE_OUT.equals(item.kind)) {
+            if (sent && StageItem.KIND_FILE_OUT.equals(item.kind) && !item.keep) {
                 new File(item.path).delete();
             }
             broadcastStage();
