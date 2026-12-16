@@ -39,6 +39,12 @@ APK 在仓库 `android/zhong-hub.apk`（当前为测试用 debug 签名）。
   应用内长按中转站条目可直接拖给气泡重发。
 - **打开电脑文件**：主界面「打开电脑文件」进入只读浏览，目录是电脑端设置的共享目录；
   点文件会通过加密通道取回后交给系统默认程序打开。
+- **手机手势**：主界面「手机手势」进入横屏白瓷手势页（默认后置相机，可切前置）。
+  手机只在本机把张开手掌识别为「抓起」、握拳识别为「放下」，人脸区先抹除、画面不显示不保存；
+  只通过现有加密连接发 `gesture` 标量事件，让电脑端拖拽当前选中的本地文件（不要求电脑有摄像头）。
+  用法与隐私细节见 `docs/GESTURE.md`。
+- **设备登记**：手机应用私有目录写 `device.json`（厂商/型号/系统包/Android 版本/SDK/外壳适配键），
+  连接后上报电脑端并显示在已配对手机摘要行里，用于外壳适配；不含个人标识。
 - **取消配对**：主界面可取消当前电脑配对；电脑端也可以随时取消或关闭文件访问。
 
 ### 华为/其他安卓兼容说明
@@ -122,6 +128,13 @@ u32 BE 密文长度（含 16 字节 GCM tag）
 - `fs_list` / `fs_get`（带 `req` 与 `path`）：手机看/取电脑文件，仅当该配对记录
   `remote_files=true` 才允许，否则回 `err`；电脑分别回 `fs_list_res` 或用 `req` 号作为文件流 id 发文件。
   路径解析做了规范化与符号链接越界防护（`sanitize_file_name`、`resolve_shared`、`virtual_path`）。
+- `gesture`：手机 → 电脑的手势事件，`{t:"gesture", ev:"hover"|"grab"|"move"|"drop"|"hide", x:0..1, y:0..1}`；
+  不含画面，不回 `ack` 以保低延迟。服务端校验事件名、收拢 x/y 到 `[0,1]` 后发 `HubEvent::RemoteGesture`；
+  `zhong` 中转站面板转成 `fmnr_gesture::GestureEvent` 交给手势 UI（不依赖电脑本机手势开关）；
+  手机离线时自动补一个 `hide` 收起点/拖拽。
+- `device`：手机 → 电脑的设备登记，`{t:"device", info:{manufacturer, brand, model, device, product,
+  hardware, android, sdk, package, display, shell, adapter, app_version}}`；每项截断 80 字符，存 `hub.json`
+  的 `paired[].phone`，重复上报只在内容变化时写盘。
 - 其他：`ping`/`pong` 保活，连接建立/撤销时的 `err` 提示等。
 
 ### 3.5 端口与配置
@@ -130,7 +143,7 @@ u32 BE 密文长度（含 16 字节 GCM tag）
 |---|---|
 | TCP | 47655（可 `--port` 覆盖） |
 | UDP 发现 | 47654 |
-| 电脑端身份/配置 | `hub.json`：`identity_secret`、`device_name`、`auto_accept_pair`、`recv_dir`、`share_root`、`paired[]` |
+| 电脑端身份/配置 | `hub.json`：`identity_secret`、`device_name`、`auto_accept_pair`、`recv_dir`、`share_root`、`paired[]`（含可选 `phone` 设备登记） |
 | 手机端 | `SharedPreferences` 存身份种子、已配对电脑、设置与中转站列表 |
 | 环境变量 | `FMNR_HUB_CONFIG_DIR` 或 `--config` 覆盖配置目录 |
 
@@ -147,7 +160,11 @@ u32 BE 密文长度（含 16 字节 GCM tag）
     `HubOverlay.java` 悬浮小窗；`MainActivity.java` / `RemoteActivity.java` / `ShareActivity.java` 界面；
     `HubFiles.java` 收发文件落地与缓存；`FileOpenProvider.java` 只读 ContentProvider；
     `HubDiscovery.java` UDP 发现；`Prefs.java` 设置；`StageItem.java` 中转站条目。
-  - `test/InteropTest.java`：JVM ↔ Rust `zhong-hub` 协议互通测试（配对、文字、文件、看文件、重连）。
+  - `GestureVision.java` / `GestureTracker.java` / `Yuv.java` / `GestureCamera.java` / `GestureActivity.java`：
+    手机摄像头手势识别、去抖状态机、YUV 下采样、Camera2 小帧采集与横屏白色手势页；
+    `DeviceReg.java`：手机设备登记（厂商/系统包/外壳适配键）。
+  - `test/InteropTest.java`：JVM ↔ Rust `zhong-hub` 协议互通测试（配对、文字、文件、看文件、重连）；
+    `test/GestureLogicTest.java`：纯 JVM 合成帧测试（只认手不认脸、张开/握拳分类、去抖、YUV 下采样）。
 
 构建：
 
@@ -168,13 +185,19 @@ pwsh android/build.ps1
   `~/Downloads/fmnr`、免确认重连、权限开关切换与 toast 均正常。
 - Java ↔ Rust JVM 互通测试 `ALL_OK`：首次配对 SAS 双端一致、中文与 emoji 文字、
   262,921 字节中文名文件分块与 SHA-256、`fs_list`/`fs_get`、断线重连不弹确认。
-- Android APK 编译、d8、zipalign、apksigner 签名通过（1,823,267 字节）。
+- Android APK v0.2.0 编译、d8、zipalign、apksigner 签名通过（1,835,555 字节）；`aapt` 确认声明
+  `CAMERA` 权限且 `camera`/`camera.any` 均为非必需特性（无摄像头设备仍可装）。
+- `fmnr-hub` 集成测试 `phone_gesture_and_device_info` 通过：`device` 登记写入 `paired[].phone` 并生成摘要，
+  `gesture` 只转发标量、越界坐标收拢、未知事件被忽略。
+- `GestureLogicTest` 在 Windows JVM 上通过（合成帧测试见 `docs/GESTURE.md`）。
 
 未验证（如实说明）：
 
 - 没有真机/模拟器环境，Android App 的界面、前台服务保活、MediaStore 保存、
   BouncyCastle 在 Android 运行时的表现、悬浮窗跨应用拖拽均只经过编译与协议层 JVM 测试，
   未在华为或其他真机上跑过。安装后若遇到 ROM 限制，优先检查悬浮窗权限、电池优化白名单。
+- 手机摄像头手势只经过合成帧 JVM 测试与 APK 编译，未在真机上跑相机采集；不同手机相机朝向、
+  横屏坐标映射和肤色光照阈值可能需要在真机上继续微调。
 - APK 当前是 debug 签名，正式长期使用前建议换成固定 release 签名。
 - 未做跨公网传输；只在同一局域网使用。
 
