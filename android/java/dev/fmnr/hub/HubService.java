@@ -128,6 +128,7 @@ public class HubService extends Service {
         super.onCreate();
         shared = this;
         prefs = Prefs.get(this);
+        DeviceReg.get(this);
         loadStage();
         createChannel();
         startForegroundCompat();
@@ -517,6 +518,7 @@ public class HubService extends Service {
                 }
                 conn = c;
                 setState(true, "已连接 " + prefs.peerName());
+                sendDeviceInfo(c);
                 try {
                     while (running) {
                         HubConn.Incoming inc = c.next();
@@ -881,6 +883,34 @@ public class HubService extends Service {
         if (overlay != null) {
             overlay.hide();
             overlay = null;
+        }
+    }
+
+    /** 把手机厂商/系统包/外壳适配信息发给电脑端（非个人识别信息，只在已配对加密连接里发送）。 */
+    private void sendDeviceInfo(HubConn c) {
+        try {
+            JSONObject v = new JSONObject();
+            v.put("t", "device");
+            v.put("info", DeviceReg.get(this).infoJson());
+            c.sendCtrl(v);
+        } catch (Exception ignored) {
+        }
+    }
+
+    /** 手机手势事件：只发状态与位置标量，不传画面。线程安全，不阻塞相机线程太久。 */
+    public boolean sendGesture(String ev, float x, float y) {
+        HubConn c = conn;
+        if (c == null || !online) return false;
+        try {
+            JSONObject v = new JSONObject();
+            v.put("t", "gesture");
+            v.put("ev", ev);
+            v.put("x", Math.max(0f, Math.min(1f, x)));
+            v.put("y", Math.max(0f, Math.min(1f, y)));
+            c.sendCtrl(v);
+            return true;
+        } catch (Exception e) {
+            return false;
         }
     }
 

@@ -1,6 +1,7 @@
 //! 「手机中转站」面板：内嵌 fmnr-hub 服务，电脑侧配对确认、已配对手机管理、
 //! 把当前文件/文字发到手机、查看手机发来的内容。全部白瓷底，只有在线/关键动作用朱砂。
 
+use fmnr_gesture::GestureEvent as HandEvent;
 use fmnr_hub::server::{HubEvent, HubServer};
 use std::sync::mpsc::{Receiver, Sender};
 use std::time::{Duration, Instant};
@@ -48,6 +49,7 @@ pub struct HubUi {
     share_draft: String,
     auto_draft: bool,
     settings_loaded: bool,
+    pending_gesture: Vec<HandEvent>,
 }
 
 enum Action {
@@ -82,6 +84,7 @@ impl HubUi {
                     share_draft: String::new(),
                     auto_draft: false,
                     settings_loaded: false,
+                    pending_gesture: Vec::new(),
                 };
             }
         };
@@ -100,6 +103,7 @@ impl HubUi {
             share_draft: String::new(),
             auto_draft: false,
             settings_loaded: false,
+            pending_gesture: Vec::new(),
         };
         h.reload_settings();
         // 把启动事件收进来（端口 / 错误提示）
@@ -186,6 +190,8 @@ impl HubUi {
                         let (_, n) = self.online.remove(pos);
                         self.push(n, "手机离线", "", FeedKind::Info);
                     }
+                    // 手机断开时收起可能还停着的手势指针/拖拽状态。
+                    self.pending_gesture.push(HandEvent::Hide);
                 }
                 HubEvent::PairPrompt {
                     id: _,
@@ -244,12 +250,33 @@ impl HubUi {
                         );
                     }
                 }
+                HubEvent::RemoteGesture { ev, x, y, .. } => {
+                    let mapped = match ev.as_str() {
+                        "hover" => Some(HandEvent::Hover { x, y }),
+                        "grab" => Some(HandEvent::Grab { x, y }),
+                        "move" => Some(HandEvent::Move { x, y }),
+                        "drop" => Some(HandEvent::Drop { x, y }),
+                        "hide" => Some(HandEvent::Hide),
+                        _ => None,
+                    };
+                    if let Some(e) = mapped {
+                        if self.pending_gesture.len() >= 32 {
+                            self.pending_gesture.remove(0);
+                        }
+                        self.pending_gesture.push(e);
+                    }
+                }
                 HubEvent::Error(e) => {
                     self.last_error = Some(e.clone());
                     self.push("系统", e, "", FeedKind::Error);
                 }
             }
         }
+    }
+
+    /// 取走手机经中转站发来的手势事件（按到达顺序）。
+    pub fn take_gesture_events(&mut self) -> Vec<HandEvent> {
+        std::mem::take(&mut self.pending_gesture)
     }
 
     fn online_first(&self) -> Option<(String, String)> {
@@ -509,6 +536,11 @@ impl HubUi {
                                     .color(theme::FAINT),
                             );
                         });
+                        if let Some(info) = &d.phone {
+                            ui.label(
+                                RichText::new(info.summary()).size(10.0).color(theme::MUTED),
+                            );
+                        }
                         ui.horizontal(|ui| {
                             let mut allow = d.remote_files;
                             if ui.checkbox(&mut allow, RichText::new("可看电脑文件").size(11.0)).changed() {

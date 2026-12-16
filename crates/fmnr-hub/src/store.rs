@@ -2,7 +2,97 @@
 
 use crate::crypto::{hex, unhex, Identity, ED_PUB_LEN};
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use std::path::PathBuf;
+
+/// 手机端登记信息（厂商/系统包/外壳适配），不含个人标识，只在已配对加密连接里上报。
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct PhoneInfo {
+    #[serde(default)]
+    pub manufacturer: String,
+    #[serde(default)]
+    pub brand: String,
+    #[serde(default)]
+    pub model: String,
+    #[serde(default)]
+    pub device: String,
+    #[serde(default)]
+    pub product: String,
+    #[serde(default)]
+    pub hardware: String,
+    #[serde(default)]
+    pub android: String,
+    #[serde(default)]
+    pub sdk: String,
+    /// 厂商系统包/显示版本（如 huawei ALN-AL00 4.2.0）。
+    #[serde(default)]
+    pub package: String,
+    #[serde(default)]
+    pub display: String,
+    #[serde(default)]
+    pub shell: String,
+    #[serde(default)]
+    pub adapter: String,
+    #[serde(default)]
+    pub app_version: String,
+}
+
+fn clip(s: &str, max: usize) -> String {
+    let t = s.trim().replace(['\r', '\n', '\t'], " ");
+    t.chars().take(max).collect()
+}
+
+impl PhoneInfo {
+    pub fn from_value(v: &Value) -> Self {
+        let get = |k: &str| clip(v.get(k).and_then(|x| x.as_str()).unwrap_or(""), 80);
+        let sdk = match v.get("sdk") {
+            Some(Value::String(s)) => clip(s, 16),
+            Some(Value::Number(n)) => n.to_string(),
+            _ => String::new(),
+        };
+        Self {
+            manufacturer: get("manufacturer"),
+            brand: get("brand"),
+            model: get("model"),
+            device: get("device"),
+            product: get("product"),
+            hardware: get("hardware"),
+            android: get("android"),
+            sdk,
+            package: get("package"),
+            display: get("display"),
+            shell: get("shell"),
+            adapter: get("adapter"),
+            app_version: get("app_version"),
+        }
+    }
+
+    pub fn summary(&self) -> String {
+        let vendor = if self.manufacturer.is_empty() {
+            &self.brand
+        } else {
+            &self.manufacturer
+        };
+        let head = format!("{vendor} {}", self.model).trim().to_string();
+        let mut parts: Vec<String> = Vec::new();
+        if !head.is_empty() {
+            parts.push(head);
+        }
+        let mut os = String::from("Android");
+        if !self.android.is_empty() {
+            os.push(' ');
+            os.push_str(&self.android);
+        }
+        if !self.sdk.is_empty() {
+            os.push_str(&format!(" (SDK {})", self.sdk));
+        }
+        parts.push(os);
+        if !self.adapter.is_empty() {
+            parts.push(format!("外壳 {}", self.adapter));
+        }
+        parts.join(" · ")
+    }
+}
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct PairedDevice {
@@ -17,6 +107,9 @@ pub struct PairedDevice {
     /// 手机是否允许直接远程看这台电脑的文件（默认允许）。
     #[serde(default = "yes")]
     pub remote_files: bool,
+    /// 手机端上报的厂商/系统包/外壳适配信息（旧配对记录没有这一项）。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub phone: Option<Box<PhoneInfo>>,
 }
 
 fn yes() -> bool {
@@ -210,9 +303,24 @@ impl Store {
                 paired_at: now_unix(),
                 allowed: true,
                 remote_files,
+                phone: None,
             });
         }
         let _ = self.save();
+    }
+
+    /// 更新已配对手机的设备登记；没有变化就不写盘。
+    pub fn set_phone_info(&mut self, id: &str, info: PhoneInfo) {
+        let changed = match self.file.paired.iter_mut().find(|p| p.id == id) {
+            Some(p) if p.phone.as_deref() != Some(&info) => {
+                p.phone = Some(Box::new(info));
+                true
+            }
+            _ => false,
+        };
+        if changed {
+            let _ = self.save();
+        }
     }
 
     pub fn revoke(&mut self, id: &str) -> bool {

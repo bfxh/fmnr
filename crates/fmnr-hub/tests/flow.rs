@@ -309,3 +309,107 @@ fn full_hub_flow() {
 
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[test]
+fn phone_gesture_and_device_info() {
+    let root = std::env::temp_dir().join(format!("fmnr-hub-gest-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).unwrap();
+    let (tx, rx) = std::sync::mpsc::channel();
+    let server = start_server(&root, tx, true);
+    let port = server.tcp_port;
+
+    let phone = Identity::generate();
+    let phone_id = phone.device_id();
+    let book_path = root.join("phone/peers.json");
+    let mut book = PeerBook::load(&book_path);
+    let mut on_pair = |_n: &str, _s: &str, _i: &str| true;
+    let c1 = connect(
+        "127.0.0.1",
+        port,
+        &phone,
+        "华为 Mate",
+        &mut book,
+        Some(&book_path),
+        &mut on_pair,
+    )
+    .unwrap();
+    wait_event(
+        &rx,
+        |e| matches!(e, HubEvent::Online { id, .. } if *id == phone_id),
+        5,
+    );
+
+    // 手机登记：厂商、系统包、外壳适配键
+    c1.conn
+        .send_ctrl(&serde_json::json!({
+            "t": "device",
+            "info": {
+                "manufacturer": "HUAWEI",
+                "brand": "HUAWEI",
+                "model": "ALN-AL00",
+                "android": "12",
+                "sdk": 31,
+                "package": "HUAWEI ALN-AL00 4.2.0",
+                "display": "ALN-AL00 4.2.0.168",
+                "adapter": "huawei-android31",
+                "evil": "x\n\ny"
+            }
+        }))
+        .unwrap();
+    let mut got = None;
+    for _ in 0..100 {
+        {
+            let st = server.store();
+            let st = st.lock().unwrap();
+            if let Some(p) = st.find_paired(&phone_id) {
+                if let Some(info) = &p.phone {
+                    got = Some(info.summary());
+                    assert_eq!(info.manufacturer, "HUAWEI");
+                    assert_eq!(info.sdk, "31");
+                    assert_eq!(info.adapter, "huawei-android31");
+                }
+            }
+        }
+        if got.is_some() {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    let summary = got.expect("手机登记应写入配对记录");
+    assert!(summary.contains("HUAWEI ALN-AL00"));
+    assert!(summary.contains("Android 12 (SDK 31)"));
+    assert!(summary.contains("huawei-android31"));
+
+    // 手机手势：只转发状态与位置标量；越界坐标会被收拢
+    c1.conn
+        .send_ctrl(&serde_json::json!({"t":"gesture","ev":"grab","x":-1.0,"y":2.5}))
+        .unwrap();
+    match wait_event(&rx, |e| matches!(e, HubEvent::RemoteGesture { .. }), 5) {
+        HubEvent::RemoteGesture { from, ev, x, y } => {
+            assert_eq!(from, "华为 Mate");
+            assert_eq!(ev, "grab");
+            assert_eq!((x, y), (0.0, 1.0));
+        }
+        _ => unreachable!(),
+    }
+    c1.conn
+        .send_ctrl(&serde_json::json!({"t":"gesture","ev":"explode","x":0.5,"y":0.5}))
+        .unwrap();
+    c1.conn
+        .send_ctrl(&serde_json::json!({"t":"gesture","ev":"drop","x":0.25,"y":0.75}))
+        .unwrap();
+    match wait_event(
+        &rx,
+        |e| matches!(e, HubEvent::RemoteGesture { ev, .. } if ev == "drop"),
+        5,
+    ) {
+        HubEvent::RemoteGesture { ev, x, y, .. } => {
+            assert_eq!(ev, "drop");
+            assert!((x - 0.25).abs() < 1e-6 && (y - 0.75).abs() < 1e-6);
+        }
+        _ => unreachable!(),
+    }
+    drop(c1);
+    let _ = std::fs::remove_dir_all(&root);
+}

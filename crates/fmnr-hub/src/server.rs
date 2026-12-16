@@ -2,7 +2,7 @@
 
 use crate::crypto::*;
 use crate::proto::*;
-use crate::store::{PairedDevice, Store};
+use crate::store::{PairedDevice, PhoneInfo, Store};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::net::{TcpListener, TcpStream, UdpSocket};
@@ -56,6 +56,13 @@ pub enum HubEvent {
         name: String,
         ok: bool,
         err: Option<String>,
+    },
+    /// 已配对手机通过加密连接发来的手势事件（只含状态与 0..1 位置，不含画面）。
+    RemoteGesture {
+        from: String,
+        ev: String,
+        x: f32,
+        y: f32,
     },
     Error(String),
 }
@@ -602,6 +609,25 @@ fn handle_conn(
                                     let _ = conn.send_ctrl(&json!({"t":"err","req":req,"msg":e}));
                                 }
                             }
+                        }
+                    }
+                    "device" => {
+                        let info = v.get("info").map(PhoneInfo::from_value).unwrap_or_default();
+                        if let Ok(mut st) = store.lock() {
+                            st.set_phone_info(&client_id, info);
+                        }
+                    }
+                    "gesture" => {
+                        let ev = v["ev"].as_str().unwrap_or("");
+                        if matches!(ev, "hover" | "grab" | "move" | "drop" | "hide") {
+                            let x = v["x"].as_f64().unwrap_or(0.5).clamp(0.0, 1.0) as f32;
+                            let y = v["y"].as_f64().unwrap_or(0.5).clamp(0.0, 1.0) as f32;
+                            let _ = events.send(HubEvent::RemoteGesture {
+                                from: client_name.clone(),
+                                ev: ev.to_owned(),
+                                x,
+                                y,
+                            });
                         }
                     }
                     "ack" => { /* 发送端的确认，暂不展示 */ }

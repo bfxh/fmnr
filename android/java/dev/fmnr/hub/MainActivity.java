@@ -139,6 +139,7 @@ public class MainActivity extends android.app.Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         prefs = Prefs.get(this);
+        DeviceReg.get(this);
         setContentView(buildUi());
         startForegroundService(new Intent(this, HubService.class).setAction(HubService.ACTION_START));
         if (Build.VERSION.SDK_INT >= 33
@@ -241,6 +242,11 @@ public class MainActivity extends android.app.Activity {
             }
             startActivity(new Intent(this, RemoteActivity.class));
         });
+        TextView btnGesture = pill("手机手势", false);
+        LinearLayout.LayoutParams bglp = lpWrap();
+        bglp.leftMargin = dp(10);
+        actions.addView(btnGesture, bglp);
+        btnGesture.setOnClickListener(v -> startActivity(new Intent(this, GestureActivity.class)));
         status.addView(actions);
 
         btnUnpair = text("取消配对", 11, C_SUB, false);
@@ -378,6 +384,12 @@ public class MainActivity extends android.app.Activity {
             }
         });
         settings.addView(swOverlay);
+
+        TextView deviceNote = text("本机登记：" + DeviceReg.get(this).summary(),
+                10, C_SUB, false);
+        deviceNote.setTextIsSelectable(true);
+        deviceNote.setPadding(0, dp(10), 0, 0);
+        settings.addView(deviceNote);
 
         TextView footNote = text("配对只需一次：首次连接双方确认同一个 6 位确认码，之后自动连。\n电脑端：运行 zhong →「手机中转站」；本机文件读不到时可在电脑设置里撤销配对。",
                 10, C_SUB, false);
