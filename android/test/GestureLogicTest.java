@@ -72,13 +72,21 @@ public class GestureLogicTest {
         }
     }
 
+    static int countNonZero(byte[] rgb) {
+        int c = 0;
+        for (int i = 0; i < W * H; i++) {
+            int o = i * 3;
+            if (rgb[o] != 0 || rgb[o + 1] != 0 || rgb[o + 2] != 0) c++;
+        }
+        return c;
+    }
     public static void main(String[] args) {
         GestureVision.Analyzer an = new GestureVision.Analyzer(W, H);
         float sens = 1.0f;
 
         // 1) 张开手掌：只在手的位置被识别为 OPEN，画面里没有脸所以 faceMasked=false。
         byte[] rgb = bg();
-        openPalm(rgb, 52, 78);
+        openPalm(rgb, 48, 94);
         int facePixelsBefore = countNonZero(rgb);
         GestureVision.Scan s = an.analyze(rgb, sens, false);
         System.out.println("open: state=" + s.state + " x=" + s.x + " y=" + s.y + " conf=" + s.confidence
@@ -87,15 +95,16 @@ public class GestureLogicTest {
         check(s.state == GestureVision.OPEN, "张开手掌应识别为 OPEN");
         check(!s.faceMasked, "没有脸时不应触发人脸遮挡");
         check(s.handFound, "张开手掌 handFound 应为 true");
-        check(Math.abs(s.x - 52f / W) < 0.08f && Math.abs(s.y - 78f / H) < 0.08f, "张开手掌位置应靠近手");
+        check(Math.abs(s.x - 48f / W) < 0.08f && Math.abs(s.y - 94f / H) < 0.08f, "张开手掌位置应靠近手");
+        float baseX = s.x;
         check(countNonZero(rgb) == facePixelsBefore, "无脸时不应抹掉像素");
 
         // 2) 前置镜像：x 应左右翻转。
         byte[] rgbM = bg();
-        openPalm(rgbM, 52, 78);
+        openPalm(rgbM, 48, 94);
         GestureVision.Scan sm = an.analyze(rgbM, sens, true);
         check(sm.state == GestureVision.OPEN, "镜像帧仍应为 OPEN");
-        check(Math.abs((1f - s.x) - sm.x) < 0.02f, "前置镜像 x 应翻转");
+        check(Math.abs((1f - baseX) - sm.x) < 0.02f, "前置镜像 x 应翻转: base=" + baseX + " sm=" + sm.x);
 
         // 3) 握拳：实心圆，识别为 FIST。
         byte[] fistRgb = bg();
@@ -129,7 +138,7 @@ public class GestureLogicTest {
 
         byte[] both = bg();
         face(both, 80, 28);
-        openPalm(both, 48, 84);
+        openPalm(both, 48, 94);
         GestureVision.Scan sb = an.analyze(both, sens, false);
         System.out.println("face+hand: state=" + sb.state + " faceMasked=" + sb.faceMasked
                 + " x=" + sb.x + " y=" + sb.y);
@@ -158,11 +167,11 @@ public class GestureLogicTest {
 
         GestureTracker.Event e;
         e = tr.update(open, 0);
-        check(!e.valid, "第 1 帧 OPEN 不应立即触发");
+        check(e == null, "第 1 帧 OPEN 不应立即触发");
         e = tr.update(open, 40);
-        check(!e.valid, "第 2 帧 OPEN 仍在去抖");
+        check(e == null, "第 2 帧 OPEN 仍在去抖");
         e = tr.update(open, 80);
-        check(e.valid && e.kind.equals(GestureTracker.GRAB), "连续 3 帧 OPEN 应触发 grab");
+        check(e != null && e.kind.equals(GestureTracker.GRAB), "连续 3 帧 OPEN 应触发 grab");
         check(Math.abs(e.x - 0.40f) < 1e-4 && Math.abs(e.y - 0.60f) < 1e-4, "grab 位置应来自手");
         GestureVision.Scan moved = new GestureVision.Scan();
         moved.state = GestureVision.OPEN;
@@ -170,24 +179,25 @@ public class GestureLogicTest {
         moved.y = 0.60f;
         moved.handFound = true;
         e = tr.update(moved, 120);
-        check(e.valid && e.kind.equals(GestureTracker.MOVE), "稳定张手移动应触发 move");
+        check(e != null && e.kind.equals(GestureTracker.MOVE), "稳定张手移动应触发 move");
         // FIST 连续三帧后 drop
         tr.update(fistScan, 160);
         tr.update(fistScan, 200);
         e = tr.update(fistScan, 240);
-        check(e.valid && e.kind.equals(GestureTracker.DROP), "拖拽中握拳应触发 drop");
+        check(e != null && e.kind.equals(GestureTracker.DROP), "拖拽中握拳应触发 drop");
         check(e.x < 0.8f && e.y < 0.8f, "drop 位置应为上一帧手位而不是拳头位置: " + e.x + "," + e.y);
         check(!tr.isDragging(), "drop 后应结束拖拽");
         // 稳定握拳（非拖拽）只给 hover
         e = tr.update(fistScan, 280);
-        check(e.valid && e.kind.equals(GestureTracker.HOVER), "未拖拽握拳只应 hover");
+        check(e != null && e.kind.equals(GestureTracker.HOVER), "未拖拽握拳只应 hover");
         // 手离开：NONE 1 帧 -> 3 帧去抖转 NONE 时若可见直接 HIDE
         GestureVision.Scan none2 = new GestureVision.Scan();
         none2.state = GestureVision.NONE;
-        e = tr.update(none2, 320);
-        tr.update(none2, 360);
-        e = tr.update(none2, 400);
-        check(e.valid && e.kind.equals(GestureTracker.HIDE), "手离开去抖后应触发 hide");
+        check(tr.update(none2, 320) == null, "第 1 帧 NONE 不应立即隐藏");
+        check(tr.update(none2, 360) == null, "第 2 帧 NONE 仍在去抖");
+        check(tr.update(none2, 400) == null, "离开未满 hideMs 不应隐藏");
+        e = tr.update(none2, 520);
+        check(e != null && e.kind.equals(GestureTracker.HIDE), "手离开超过 hideMs 应触发 hide");
 
         // 6) YUV 下采样：纯灰 4x4 -> 2x2，颜色应接近 (128,128,128)。
         ByteBuffer y = ByteBuffer.allocateDirect(4 * 4);

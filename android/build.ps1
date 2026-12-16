@@ -24,7 +24,7 @@ New-Item -ItemType Directory -Force "$build\gen", "$build\classes", "$build\dex"
 if ($LASTEXITCODE -ne 0) { throw 'aapt2 compile 失败' }
 & "$($bt.FullName)\aapt2.exe" link -o "$build\base.apk" -I $androidJar --manifest "$root\AndroidManifest.xml" `
     -R "$build\res.zip" --java "$build\gen" --min-sdk-version 26 --target-sdk-version 34 `
-    --version-code 1 --version-name 0.1.0 --auto-add-overlay
+    --version-code 2 --version-name 0.2.0 --auto-add-overlay
 if ($LASTEXITCODE -ne 0) { throw 'aapt2 link 失败' }
 
 $srcs = @()
