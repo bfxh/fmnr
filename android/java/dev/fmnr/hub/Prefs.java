@@ -101,6 +101,14 @@ public final class Prefs implements HubConn.PeerStore {
         sp.edit().putBoolean("overlay_on", v).apply();
     }
 
+    public boolean gestureFront() {
+        return sp.getBoolean("gesture_front", false);
+    }
+
+    public void setGestureFront(boolean v) {
+        sp.edit().putBoolean("gesture_front", v).apply();
+    }
+
     @Override
     public boolean isPaired(String id, String pubHex) {
         return id != null && id.equals(peerId()) && pubHex != null && pubHex.equalsIgnoreCase(peerPub());

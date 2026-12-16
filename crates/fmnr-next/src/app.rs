@@ -2686,12 +2686,20 @@ impl eframe::App for App {
         }
         let selected = self.selected_local_file();
         let gest_cfg = self.cfg.gesture.clone();
+        let remote_events = self.hub.take_gesture_events();
+        let remote_changed = if remote_events.is_empty() {
+            false
+        } else {
+            let targets = &self.gesture_targets;
+            let g = &mut self.gesture;
+            g.apply_remote(ctx, &gest_cfg, selected.clone(), targets, remote_events)
+        };
         let changed = {
             let targets = &self.gesture_targets;
             let g = &mut self.gesture;
             let ch = g.tick(ctx, &gest_cfg, selected, targets);
             g.draw(ctx, targets);
-            ch
+            ch || remote_changed
         };
         if changed {
             let cfg = self.cfg.clone();

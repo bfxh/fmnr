@@ -15,3 +15,7 @@ plugins/*/target/
 android/build/
 *.class
 *.dex
+
+# Android 构建下载的依赖与 v4 签名副产物
+android/libs/
+*.idsig

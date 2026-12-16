@@ -122,77 +122,115 @@ impl GestureUi {
         let rect = ctx.screen_rect();
         let mut changed = false;
         for ev in events {
-            let to_pos = |x: f32, y: f32| {
-                egui::pos2(
-                    rect.left() + x * rect.width(),
-                    rect.top() + y * rect.height(),
-                )
-            };
-            match ev {
-                GestureEvent::Hover { x, y } => {
-                    self.pointer = Some(to_pos(x, y));
-                }
-                GestureEvent::Grab { x, y } => {
-                    let pos = to_pos(x, y);
-                    self.pointer = Some(pos);
-                    if let Some(file) = selected.as_ref() {
-                        let name = file
-                            .file_name()
-                            .map(|n| n.to_string_lossy().into_owned())
-                            .unwrap_or_else(|| "文件".into());
-                        let from = file.parent().unwrap_or(Path::new(".")).to_path_buf();
-                        self.drag = Some(DragState {
-                            path: file.clone(),
-                            name,
-                            from,
-                            copy: cfg.copy,
-                        });
-                    } else {
-                        self.drag = None;
-                        let now = Instant::now();
-                        let first = self
-                            .last_warn
-                            .map(|t| now.duration_since(t) > Duration::from_secs(2))
-                            .unwrap_or(true);
-                        if first {
-                            self.last_warn = Some(now);
-                            self.notice = Some("手势：先在列表里选中一个文件".into());
-                        }
-                    }
-                }
-                GestureEvent::Move { x, y } => {
-                    self.pointer = Some(to_pos(x, y));
-                }
-                GestureEvent::Drop { x, y } => {
-                    let pos = to_pos(x, y);
-                    self.pointer = None;
-                    if let Some(drag) = self.drag.take() {
-                        let target = targets.iter().find(|t| {
-                            t.rect.contains(pos) && t.path != drag.from && t.path != drag.path
-                        });
-                        if let Some(t) = target {
-                            match place_file(&drag, &t.path) {
-                                Ok(()) => {
-                                    changed = true;
-                                    self.notice = Some(format!(
-                                        "手势已{}到 {}",
-                                        if drag.copy { "复制" } else { "移动" },
-                                        t.name
-                                    ));
-                                }
-                                Err(e) => {
-                                    self.notice = Some(format!("手势放置失败：{e}"));
-                                }
-                            }
-                        } else {
-                            self.notice = Some("手势：没有放到文件夹上，已取消".into());
-                        }
-                    }
-                }
-                GestureEvent::Hide => {
-                    self.pointer = None;
+            if self.apply_event(ev, cfg, selected.as_deref(), targets, rect) {
+                changed = true;
+            }
+        }
+        changed
+    }
+
+    /// 应用手机经中转站发来的手势事件（不依赖电脑本机摄像头，也不需要电脑端开启本机手势）。
+    pub fn apply_remote(
+        &mut self,
+        ctx: &egui::Context,
+        cfg: &GestureConfig,
+        selected: Option<PathBuf>,
+        targets: &[DropTarget],
+        events: Vec<GestureEvent>,
+    ) -> bool {
+        if events.is_empty() {
+            return false;
+        }
+        let rect = ctx.screen_rect();
+        let mut changed = false;
+        for ev in events {
+            if self.apply_event(ev, cfg, selected.as_deref(), targets, rect) {
+                changed = true;
+            }
+        }
+        ctx.request_repaint();
+        changed
+    }
+
+    fn apply_event(
+        &mut self,
+        ev: GestureEvent,
+        cfg: &GestureConfig,
+        selected: Option<&Path>,
+        targets: &[DropTarget],
+        rect: egui::Rect,
+    ) -> bool {
+        let to_pos = |x: f32, y: f32| {
+            egui::pos2(
+                rect.left() + x * rect.width(),
+                rect.top() + y * rect.height(),
+            )
+        };
+        let mut changed = false;
+        match ev {
+            GestureEvent::Hover { x, y } => {
+                self.pointer = Some(to_pos(x, y));
+            }
+            GestureEvent::Grab { x, y } => {
+                let pos = to_pos(x, y);
+                self.pointer = Some(pos);
+                if let Some(file) = selected {
+                    let name = file
+                        .file_name()
+                        .map(|n| n.to_string_lossy().into_owned())
+                        .unwrap_or_else(|| "文件".into());
+                    let from = file.parent().unwrap_or(Path::new(".")).to_path_buf();
+                    self.drag = Some(DragState {
+                        path: file.to_path_buf(),
+                        name,
+                        from,
+                        copy: cfg.copy,
+                    });
+                } else {
                     self.drag = None;
+                    let now = Instant::now();
+                    let first = self
+                        .last_warn
+                        .map(|t| now.duration_since(t) > Duration::from_secs(2))
+                        .unwrap_or(true);
+                    if first {
+                        self.last_warn = Some(now);
+                        self.notice = Some("手势：先在列表里选中一个文件".into());
+                    }
                 }
+            }
+            GestureEvent::Move { x, y } => {
+                self.pointer = Some(to_pos(x, y));
+            }
+            GestureEvent::Drop { x, y } => {
+                let pos = to_pos(x, y);
+                self.pointer = None;
+                if let Some(drag) = self.drag.take() {
+                    let target = targets.iter().find(|t| {
+                        t.rect.contains(pos) && t.path != drag.from && t.path != drag.path
+                    });
+                    if let Some(t) = target {
+                        match place_file(&drag, &t.path) {
+                            Ok(()) => {
+                                changed = true;
+                                self.notice = Some(format!(
+                                    "手势已{}到 {}",
+                                    if drag.copy { "复制" } else { "移动" },
+                                    t.name
+                                ));
+                            }
+                            Err(e) => {
+                                self.notice = Some(format!("手势放置失败：{e}"));
+                            }
+                        }
+                    } else {
+                        self.notice = Some("手势：没有放到文件夹上，已取消".into());
+                    }
+                }
+            }
+            GestureEvent::Hide => {
+                self.pointer = None;
+                self.drag = None;
             }
         }
         changed

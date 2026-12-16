@@ -137,6 +137,9 @@ fn cmd_serve(args: &[String]) -> Result<(), String> {
                     println!("发给 {to} 失败（{name}）：{}", err.unwrap_or_default());
                 }
             }
+            HubEvent::RemoteGesture { from, ev, x, y } => {
+                println!("[{from}] 手机手势：{ev} ({x:.2}, {y:.2})");
+            }
             HubEvent::Error(e) => eprintln!("提示：{e}"),
         }
     }
