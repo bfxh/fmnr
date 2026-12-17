@@ -394,8 +394,11 @@ public final class HubConn {
     }
 
     public static String guessMime(String name) {
+        if (name == null) return "application/octet-stream";
+        int slash = Math.max(name.lastIndexOf('/'), name.lastIndexOf('\\'));
         int dot = name.lastIndexOf('.');
-        String ext = dot >= 0 ? name.substring(dot + 1).toLowerCase(java.util.Locale.ROOT) : "";
+        if (dot < 0 || dot < slash) return "application/octet-stream";
+        String ext = name.substring(dot + 1).toLowerCase(java.util.Locale.ROOT);
         switch (ext) {
             case "jpg":
             case "jpeg":
@@ -406,17 +409,140 @@ public final class HubConn {
                 return "image/gif";
             case "webp":
                 return "image/webp";
+            case "bmp":
+                return "image/bmp";
+            case "heic":
+            case "heif":
+                return "image/heic";
+            case "avif":
+                return "image/avif";
+            case "svg":
+                return "image/svg+xml";
+            case "tif":
+            case "tiff":
+                return "image/tiff";
+            case "ico":
+                return "image/x-icon";
             case "mp4":
+            case "m4v":
                 return "video/mp4";
+            case "mkv":
+                return "video/x-matroska";
+            case "mov":
+                return "video/quicktime";
+            case "avi":
+                return "video/x-msvideo";
+            case "webm":
+                return "video/webm";
+            case "flv":
+                return "video/x-flv";
+            case "3gp":
+                return "video/3gpp";
+            case "ts":
+                return "video/mp2t";
+            case "mpg":
+            case "mpeg":
+                return "video/mpeg";
+            case "wmv":
+                return "video/x-ms-wmv";
             case "mp3":
                 return "audio/mpeg";
+            case "m4a":
+                return "audio/mp4";
+            case "aac":
+                return "audio/aac";
+            case "wav":
+                return "audio/wav";
+            case "flac":
+                return "audio/flac";
+            case "ogg":
+            case "oga":
+                return "audio/ogg";
+            case "opus":
+                return "audio/opus";
+            case "amr":
+                return "audio/amr";
+            case "mka":
+                return "audio/x-matroska";
             case "txt":
+            case "log":
+                return "text/plain";
             case "md":
+            case "markdown":
+            case "csv":
+                return "text/plain";
+            case "json":
+                return "application/json";
+            case "xml":
+                return "application/xml";
+            case "html":
+            case "htm":
+                return "text/html";
+            case "css":
+                return "text/css";
+            case "js":
+                return "application/javascript";
+            case "yaml":
+            case "yml":
+                return "text/yaml";
+            case "ini":
+            case "conf":
+            case "properties":
                 return "text/plain";
             case "pdf":
                 return "application/pdf";
+            case "doc":
+                return "application/msword";
+            case "docx":
+                return "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+            case "xls":
+                return "application/vnd.ms-excel";
+            case "xlsx":
+                return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+            case "ppt":
+                return "application/vnd.ms-powerpoint";
+            case "pptx":
+                return "application/vnd.openxmlformats-officedocument.presentationml.presentation";
+            case "wps":
+            case "wpt":
+            case "et":
+            case "ett":
+            case "dps":
+            case "dpt":
+                return "application/octet-stream";
+            case "epub":
+                return "application/epub+zip";
+            case "zip":
+                return "application/zip";
+            case "rar":
+                return "application/vnd.rar";
+            case "7z":
+                return "application/x-7z-compressed";
+            case "tar":
+                return "application/x-tar";
+            case "gz":
+                return "application/gzip";
+            case "bz2":
+                return "application/x-bzip2";
             case "apk":
                 return "application/vnd.android.package-archive";
+            case "apks":
+            case "xapk":
+                return "application/octet-stream";
+            case "ttf":
+                return "font/ttf";
+            case "otf":
+                return "font/otf";
+            case "woff":
+                return "font/woff";
+            case "woff2":
+                return "font/woff2";
+            case "srt":
+                return "application/x-subrip";
+            case "vtt":
+                return "text/vtt";
+            case "lrc":
+                return "text/plain";
             default:
                 return "application/octet-stream";
         }

@@ -87,7 +87,7 @@ public class GestureOverlayService extends Service implements GestureCamera.List
                 startForeground(NOTIF_ID, b.build());
                 return true;
             } catch (Exception e2) {
-                Toast.makeText(this, "无法启动后台手势：" + e2.getMessage(), Toast.LENGTH_LONG).show();
+                FlowNotice.show(this, "无法启动后台手势：" + e2.getMessage());
                 return false;
             }
         }
@@ -102,7 +102,7 @@ public class GestureOverlayService extends Service implements GestureCamera.List
         showPill();
         if (camera == null) {
             if (!hasCameraPermission()) {
-                Toast.makeText(this, "没有相机权限，无法使用手机手势", Toast.LENGTH_LONG).show();
+                FlowNotice.show(this, "没有相机权限，无法使用手机手势");
                 stopSelf();
                 return START_NOT_STICKY;
             }
@@ -238,7 +238,7 @@ public class GestureOverlayService extends Service implements GestureCamera.List
     @Override
     public void onError(String msg) {
         main.post(() -> {
-            Toast.makeText(this, "手机手势已停止：" + msg, Toast.LENGTH_LONG).show();
+            FlowNotice.show(this, "手机手势已停止：" + msg);
             stopSelf();
         });
     }

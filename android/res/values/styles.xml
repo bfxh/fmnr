@@ -1,14 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="AppTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
-        <item name="android:windowBackground">#FAFAF7</item>
-        <item name="android:colorBackground">#FAFAF7</item>
-        <item name="android:statusBarColor">#FAFAF7</item>
-        <item name="android:navigationBarColor">#FAFAF7</item>
+        <item name="android:windowBackground">@drawable/flow_window_bg</item>
+        <item name="android:colorBackground">#E6F0FF</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar">true</item>
-        <item name="android:colorAccent">#2F6F5E</item>
-        <item name="android:colorControlActivated">#2F6F5E</item>
-        <item name="android:textColorPrimary">#262626</item>
+        <item name="android:colorAccent">#0A84FF</item>
+        <item name="android:colorControlActivated">#0A84FF</item>
+        <item name="android:textColorPrimary">#0B1220</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowActionModeOverlay">true</item>
     </style>
 
     <style name="ShareTheme" parent="@android:style/Theme.Material.Light.NoActionBar">

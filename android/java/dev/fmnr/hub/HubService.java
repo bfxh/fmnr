@@ -293,7 +293,7 @@ public class HubService extends Service {
     }
 
     private void toast(String msg) {
-        main.post(() -> Toast.makeText(this, msg, Toast.LENGTH_SHORT).show());
+        main.post(() -> FlowNotice.show(this, msg));
     }
 
     public void clearStage() {
@@ -683,7 +683,7 @@ public class HubService extends Service {
                 s.time = System.currentTimeMillis();
                 s.status = "已收";
                 addStage(s);
-                main.post(() -> Toast.makeText(this, "电脑发来文字：" + trim(text, 40), Toast.LENGTH_SHORT).show());
+                main.post(() -> FlowNotice.show(this, "电脑发来文字：" + trim(text, 40)));
                 break;
             }
             case "file_begin": {

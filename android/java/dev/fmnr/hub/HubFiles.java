@@ -178,11 +178,17 @@ public final class HubFiles {
     public static void openUri(Context ctx, Uri uri, String mime) {
         try {
             Intent i = new Intent(Intent.ACTION_VIEW);
-            i.setDataAndType(uri, mime == null || mime.isEmpty() ? "application/octet-stream" : mime);
-            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            String m = mime == null || mime.isEmpty() ? "application/octet-stream" : mime;
+            i.setDataAndType(uri, m);
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            if (!(ctx instanceof android.app.Activity)) {
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            }
             ctx.startActivity(i);
         } catch (Exception e) {
-            Toast.makeText(ctx, "没有能打开这种文件的应用", Toast.LENGTH_SHORT).show();
+            String m = mime == null ? "" : mime;
+            String tip = "application/octet-stream".equals(m) ? "（未知格式，手机里可能没有对应应用）" : "";
+            FlowNotice.show(ctx, "没有能打开这种文件的应用" + tip);
         }
     }
 

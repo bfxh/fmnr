@@ -1,14 +1,12 @@
 package dev.fmnr.hub;
 
 import android.content.Context;
-import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.LayerDrawable;
-import android.graphics.drawable.RippleDrawable;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.ViewGroup;
@@ -16,23 +14,23 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 /**
- * 手机端「光流」视觉工具：雾白渐变光场 + 连续玻璃板 + 电光青/靛蓝/紫。
- * 不做一屏一堆卡片；层级来自连续面、发丝分隔与光的方向；电脑端不使用这套风格。
+ * 手机端「光流」v0.5 视觉工具：真正半透明的 Liquid Glass 材质 + 动态极光光场。
+ * 不再使用 Material 水波纹、实心白板或系统控件；电脑端不使用这套风格。
  */
 public final class Glass {
-    public static final int TEXT = 0xFF0E1116;
-    public static final int SUB = 0xFF66707F;
-    public static final int FAINT = 0xFF98A2B0;
-    public static final int BLUE = 0xFF2F63FF;
-    public static final int CYAN = 0xFF00B8D4;
-    public static final int VIOLET = 0xFF7B5CFF;
-    public static final int GREEN = 0xFF16C784;
-    public static final int GRAY = 0xFFB8C0CC;
-    public static final int RED = 0xFFFF4D6D;
-    public static final int ORANGE = 0xFFFF9F0A;
-    public static final int TEAL = 0xFF12B8C9;
-    public static final int PURPLE = 0xFF8B5CFF;
-    public static final int INDIGO = 0xFF4F55E8;
+    public static final int TEXT = 0xFF0B1220;
+    public static final int SUB = 0xAD0B1220;
+    public static final int FAINT = 0x6B0B1220;
+    public static final int BLUE = 0xFF0A84FF;
+    public static final int CYAN = 0xFF32ADE6;
+    public static final int VIOLET = 0xFF7C5CFF;
+    public static final int GREEN = 0xFF34C759;
+    public static final int GRAY = 0xFFB4BCC8;
+    public static final int RED = 0xFFFF3B30;
+    public static final int ORANGE = 0xFFFF9500;
+    public static final int TEAL = 0xFF30B0C7;
+    public static final int PURPLE = 0xFFAF52DE;
+    public static final int INDIGO = 0xFF5856D6;
 
     private Glass() {
     }
@@ -50,22 +48,24 @@ public final class Glass {
         return t;
     }
 
-    /** 雾白光场：冷白渐变 + 青/紫/薄荷三个柔光团，给玻璃面可折射的颜色。 */
+    /** 供系统弹窗/悬浮窗兜底使用的静态渐变光场；主页面与子页面用 FlowBackgroundView 动态版。 */
     public static Drawable wallpaper(Context c) {
         GradientDrawable base = new GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
-                new int[]{0xFFEEF7FF, 0xFFF6F1FF, 0xFFECFBF6});
-        GradientDrawable cyan = blob(0x5500C8F0, dp(c, 390));
-        GradientDrawable violet = blob(0x44826AFF, dp(c, 360));
-        GradientDrawable mint = blob(0x4445E3C6, dp(c, 340));
-        GradientDrawable warm = blob(0x33FFB7D5, dp(c, 320));
+                new int[]{0xFFBFE3FF, 0xFFE3D3FF, 0xFFCFF7ED, 0xFFFFE2F0});
         int w = Math.max(1, c.getResources().getDisplayMetrics().widthPixels);
         int h = Math.max(1, c.getResources().getDisplayMetrics().heightPixels);
-        LayerDrawable ld = new LayerDrawable(new Drawable[]{base, cyan, violet, mint, warm});
-        ld.setLayerInset(1, -w / 4, -h / 3, w / 2, h / 2);
-        ld.setLayerInset(2, w / 2, -h / 4, -w / 3, h / 2);
-        ld.setLayerInset(3, -w / 6, h / 2, w / 2, -h / 5);
-        ld.setLayerInset(4, w / 3, h / 2, -w / 4, -h / 6);
+        LayerDrawable ld = new LayerDrawable(new Drawable[]{
+                base,
+                blob(0x66198CFF, dp(c, 320)),
+                blob(0x668E5CFF, dp(c, 300)),
+                blob(0x6618D8CC, dp(c, 280)),
+                blob(0x55FF8FC2, dp(c, 260))
+        });
+        ld.setLayerInset(1, -w / 3, -h / 4, w / 2, h / 2);
+        ld.setLayerInset(2, w / 2, -h / 5, -w / 3, h / 2);
+        ld.setLayerInset(3, -w / 5, h / 2, w / 2, -h / 4);
+        ld.setLayerInset(4, w / 3, h / 2, -w / 4, -h / 5);
         return ld;
     }
 
@@ -78,125 +78,142 @@ public final class Glass {
         return g;
     }
 
+    private static int alphaOf(float a) {
+        return Math.max(0, Math.min(255, Math.round(a * 255f)));
+    }
+
+    /**
+     * 核心玻璃：alpha 是顶部白色浓度（0.2~0.62），底部更清透。
+     * 后面的极光/内容会真实透出来，再叠一圈白色高光边与顶部反射。
+     */
+    public static Drawable glass(Context c, float radiusDp, float alpha) {
+        int aTop = alphaOf(alpha);
+        int aBot = alphaOf(alpha * 0.58f);
+        int top = (aTop << 24) | 0x00FFFFFF;
+        int bottom = (aBot << 24) | 0x00F2F7FF;
+        int aStroke = alphaOf(Math.min(0.92f, alpha + 0.30f));
+        int stroke = (aStroke << 24) | 0x00FFFFFF;
+        return new LiquidGlassDrawable(dp(c, radiusDp), top, bottom, stroke,
+                Math.max(1f, dp(c, 0.9f)), 64);
+    }
+
+    /** 内容区里最轻的一层玻璃。 */
+    public static Drawable glassSoft(Context c, float radiusDp) {
+        return glass(c, radiusDp, 0.24f);
+    }
+
+    /** 浮在内容上方的独立控制层（命令条、流转条、控制台）。 */
+    public static Drawable chrome(Context c, float radiusDp) {
+        return glass(c, radiusDp, 0.58f);
+    }
+
     /** 连续文件板 / 普通玻璃面。 */
-    public static GradientDrawable panel(Context c, float radiusDp) {
-        GradientDrawable g = new GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                new int[]{0xCEFFFFFF, 0x8CF4F8FF, 0xA8FFFFFF});
-        g.setCornerRadius(dp(c, radiusDp));
-        g.setStroke(Math.max(1, dp(c, 1f)), 0xE6FFFFFF);
-        return g;
+    public static Drawable panel(Context c, float radiusDp) {
+        return glass(c, radiusDp, 0.36f);
     }
 
-    /** 命令胶囊 / 流转条：更厚的玻璃，顶亮底柔。 */
-    public static GradientDrawable chrome(Context c, float radiusDp) {
-        GradientDrawable g = new GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{0xEBFFFFFF, 0xD1E9F0FC});
-        g.setCornerRadius(dp(c, radiusDp));
-        g.setStroke(Math.max(1, dp(c, 1f)), 0xF2FFFFFF);
-        return g;
+    public static Drawable pill(Context c, float radiusDp) {
+        return glass(c, radiusDp, 0.44f);
     }
 
-    public static GradientDrawable pill(Context c, float radiusDp) {
-        GradientDrawable g = new GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{0xE6FFFFFF, 0xB8F4F8FF});
-        g.setCornerRadius(dp(c, radiusDp));
-        g.setStroke(Math.max(1, dp(c, 0.9f)), 0xCCFFFFFF);
-        return g;
+    /** 按下的行高光：只显示一层很淡的玻璃，不把整列切成卡片。 */
+    public static Drawable pressedRow(Context c) {
+        return glass(c, 20, 0.30f);
     }
 
-    /** 电光主色：青→蓝→紫。用于主按钮、核心光点和进度。 */
-    public static GradientDrawable accent(Context c, float radiusDp) {
-        GradientDrawable g = new GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                new int[]{0xFF16C4E4, 0xFF4C63FF, 0xFF7B55F5});
-        g.setCornerRadius(dp(c, radiusDp));
-        g.setStroke(Math.max(1, dp(c, 0.9f)), 0x88FFFFFF);
-        return g;
+    /** 主色玻璃按钮：iOS 蓝→靛蓝，仍然保留玻璃高光。 */
+    public static Drawable accent(Context c, float radiusDp) {
+        return new LiquidGlassDrawable(dp(c, radiusDp),
+                0xF20A84FF, 0xE65E5CE6, 0x99FFFFFF,
+                Math.max(1f, dp(c, 0.9f)), 86);
     }
 
-    public static GradientDrawable selectedPill(Context c, float radiusDp) {
+    /** 轻染色玻璃（红/绿/橙等状态动作）。 */
+    public static Drawable tinted(Context c, float radiusDp, int color, float alpha) {
+        int r = Color.red(color), g = Color.green(color), b = Color.blue(color);
+        int aTop = alphaOf(alpha);
+        int aBot = alphaOf(alpha * 0.62f);
+        int top = (aTop << 24) | (r << 16) | (g << 8) | b;
+        int bot = (aBot << 24) | ((r * 3 / 4) << 16) | ((g * 3 / 4) << 8) | (b * 3 / 4);
+        int stroke = (alphaOf(0.72f) << 24) | 0x00FFFFFF;
+        return new LiquidGlassDrawable(dp(c, radiusDp), top, bot, stroke,
+                Math.max(1f, dp(c, 0.9f)), 70);
+    }
+
+    public static Drawable selectedPill(Context c, float radiusDp) {
         return accent(c, radiusDp);
     }
 
     /** 光环菜单的玻璃圆光点；active 时更亮、更实。 */
-    public static GradientDrawable haloOrb(Context c, boolean active) {
-        GradientDrawable g = new GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                active
-                        ? new int[]{0xF28FF2FF, 0xE84D6BFF, 0xE46A4DF0}
-                        : new int[]{0x55FFFFFF, 0x1FFFFFFF});
-        g.setCornerRadius(dp(c, 80));
-        g.setStroke(Math.max(1, dp(c, active ? 2f : 1.2f)), active ? 0xFFFFFFFF : 0x80FFFFFF);
-        return g;
+    public static Drawable haloOrb(Context c, boolean active) {
+        return new LiquidGlassDrawable(dp(c, 80),
+                active ? 0xF2EAF4FF : 0x66FFFFFF,
+                active ? 0xE64D6BFF : 0x24FFFFFF,
+                active ? 0xFFFFFFFF : 0xA6FFFFFF,
+                Math.max(1f, dp(c, active ? 2f : 1.2f)), active ? 110 : 40);
     }
 
-    public static GradientDrawable haloCore(Context c, boolean active) {
-        GradientDrawable g = new GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                active
-                        ? new int[]{0xFFC4FAFF, 0xFF6E8CFF, 0xFF7A5CFF}
-                        : new int[]{0xFFA7F4FF, 0xFF4B6DFF, 0xFF5A46E8});
-        g.setCornerRadius(dp(c, 100));
-        g.setStroke(Math.max(1, dp(c, 1.5f)), 0xCCFFFFFF);
-        return g;
+    public static Drawable haloCore(Context c, boolean active) {
+        return new LiquidGlassDrawable(dp(c, 100),
+                active ? 0xFFCFF8FF : 0xFF9FEFFF,
+                active ? 0xFF4B6DFF : 0xFF4B5FE8,
+                0xE6FFFFFF, Math.max(1f, dp(c, 1.5f)), 95);
     }
 
-    public static GradientDrawable circle(Context c, int color) {
+    public static Drawable circle(Context c, int color) {
         GradientDrawable g = new GradientDrawable();
         g.setShape(GradientDrawable.OVAL);
         g.setColor(color);
         return g;
     }
 
+    /** 不再生成 RippleDrawable；按压反馈统一用 FlowPress 弹簧缩放。 */
     public static Drawable pressable(Drawable normal) {
-        return new RippleDrawable(ColorStateList.valueOf(0x1A0E1116), normal, null);
+        return normal;
     }
 
     public static Drawable pressableAccent(Context c, float radiusDp) {
-        return new RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), accent(c, radiusDp), null);
+        return accent(c, radiusDp);
     }
 
-    /** 连续文件板里每行的水波：底透明，不把连续面切成卡片。 */
+    /** 行水波已移除；按下反馈由 FlowPress 的弹簧与 pressedRow 高光负责。 */
     public static Drawable rowRipple() {
-        return new RippleDrawable(ColorStateList.valueOf(0x140E1116), new ColorDrawable(0x00000000), null);
+        return new ColorDrawable(0x00000000);
     }
 
-    public static GradientDrawable badge(Context c, int c1, int c2) {
+    public static Drawable badge(Context c, int c1, int c2) {
         GradientDrawable g = new GradientDrawable(
                 GradientDrawable.Orientation.TL_BR, new int[]{c1, c2});
         g.setCornerRadius(dp(c, 13));
+        g.setStroke(Math.max(1, dp(c, 0.8f)), 0x66FFFFFF);
         return g;
     }
 
-    public static GradientDrawable progressFill(Context c) {
+    public static Drawable progressFill(Context c) {
         GradientDrawable g = new GradientDrawable(
                 GradientDrawable.Orientation.LEFT_RIGHT,
-                new int[]{0xFF00C8E0, 0xFF4767FF, 0xFF8B5CFF});
+                new int[]{0xFF32D6F5, 0xFF0A84FF, 0xFF7C5CFF});
         g.setCornerRadius(dp(c, 2));
         return g;
     }
 
-    public static GradientDrawable scrim(Context c) {
+    public static Drawable scrim(Context c) {
         GradientDrawable g = new GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{0x14081020, 0x66081020, 0x9E081020});
+                new int[]{0x33081020, 0x8C081020, 0xC2081020});
         return g;
     }
 
     public static LinearLayout panelCard(Context c) {
-        return card(c);
+        LinearLayout box = new LinearLayout(c);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setBackground(glass(c, 22, 0.28f));
+        box.setPadding(dp(c, 15), dp(c, 13), dp(c, 15), dp(c, 13));
+        return box;
     }
 
     public static LinearLayout card(Context c) {
-        LinearLayout box = new LinearLayout(c);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setBackground(panel(c, 22));
-        box.setPadding(dp(c, 15), dp(c, 13), dp(c, 15), dp(c, 13));
-        box.setElevation(dp(c, 2));
-        return box;
+        return panelCard(c);
     }
 
     public static LinearLayout row(Context c) {

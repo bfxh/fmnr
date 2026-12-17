@@ -45,9 +45,9 @@ public class ShareActivity extends Activity {
                 }
                 if (clip != null) svc.setClipData(clip);
                 startForegroundService(svc);
-                Toast.makeText(this, "已加入中转站", Toast.LENGTH_SHORT).show();
+                FlowNotice.show(this, "已加入中转站");
             } catch (Exception e) {
-                Toast.makeText(this, "加入中转站失败", Toast.LENGTH_SHORT).show();
+                FlowNotice.show(this, "加入中转站失败");
             }
         }
         finish();

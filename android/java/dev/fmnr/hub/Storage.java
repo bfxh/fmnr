@@ -280,13 +280,13 @@ public final class Storage {
     }
 
     public static Uri localUri(File f) {
-        try {
-            return Uri.parse("content://" + HubFiles.AUTHORITY + "/local?p="
-                    + URLEncoder.encode(f.getAbsolutePath(), "UTF-8"));
-        } catch (Exception e) {
-            return Uri.parse("content://" + HubFiles.AUTHORITY + "/local?p="
-                    + Uri.encode(f.getAbsolutePath()));
-        }
+        // Uri.Builder 统一做百分号编码，避免路径里出现空格、+、#、& 时解码错位。
+        return new Uri.Builder()
+                .scheme("content")
+                .authority(HubFiles.AUTHORITY)
+                .appendPath("local")
+                .appendQueryParameter("p", f.getAbsolutePath())
+                .build();
     }
 
     public static void open(Context ctx, File f) {
@@ -305,7 +305,7 @@ public final class Storage {
             }
             ctx.startActivity(chooser);
         } catch (Exception e) {
-            android.widget.Toast.makeText(ctx, "没有可分享的应用", android.widget.Toast.LENGTH_SHORT).show();
+            FlowNotice.show(ctx, "没有可分享的应用");
         }
     }
 

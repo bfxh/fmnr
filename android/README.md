@@ -3,15 +3,22 @@
 纯 Java、无 Gradle 工程，包名 `dev.fmnr.hub`，minSdk 26（Android 8.0），targetSdk 34。
 与电脑端 `zhong` / `zhong-hub` 的 FMH1 协议字节级互通；用法和协议见仓库根 `docs/HUB.md`。
 
-手机端 v0.4.0 是**「光流 / Flow」界面**：从浅色液态玻璃出发，但不再照抄任何系统文件管理器——
-把设备、搜索和下载链接收进同一条命令胶囊，把复杂动作收进拖拽光环与控制台，
-让「美观」和「功能路径」是同一个东西；**电脑端仍保持白瓷风格，不采用这套交互**。
+手机端 v0.5.0 是**「光流 / Liquid Glass」界面**：彻底去掉安卓原生控件观感，透明文件列表直接浮在流动极光上；
+命令条、流转条、控制台与弹层使用真实磨砂模糊 + 半透明液态玻璃，动画采用弹簧缓动（Apple HIG 方向）；
+把设备、搜索和下载链接收进同一条命令胶囊，把复杂动作收进拖拽光环与控制台，让「美观」和「功能路径」是同一个东西；
+**电脑端仍保持白瓷风格，不采用这套交互**。
 
 ## 文件
 
 - `AndroidManifest.xml`、`res/`：界面主题、图标、前台服务与文件 ContentProvider。
 - `java/dev/fmnr/hub/`：
-  - `Glass.java`：光流视觉工具（雾白光场壁纸、连续玻璃文件板、命令胶囊、流转条、光环光点、电光渐变）；电脑端不使用；
+  - `Glass.java`：液态玻璃材质工具（半透明上下渐变、内高光与白边；不再生成水波纹或实心白板）；电脑端不使用；
+  - `LiquidGlassDrawable.java`：自绘清透玻璃 Drawable（顶部反射、底部暗边、细白高光边）；
+  - `FlowBackgroundView.java`：动态极光光场（低分辨率位图 + 慢速漂移光团，约 30fps，权限/生命周期暂停）；
+  - `FlowBlur.java`：弹层背后真实磨砂（截图 + 三次盒式模糊，无 RenderScript/AndroidX 依赖）；
+  - `FlowSwitch.java`：自绘 iOS 风格玻璃开关（330ms 弹簧位移 + 触感）；
+  - `FlowPress.java` / `FlowInterpolators.java`：弹簧按压反馈与 Apple 式缓动；
+  - `FlowNotice.java` / `FlowSpinner.java`：统一玻璃胶囊提示（前台不用系统 Toast）与自绘扫掠进度弧；
   - `Storage.java`：本机文件管理核心（存储卷枚举、目录列表、广度优先快速搜索、类型识别、
     移动/复制/删除、打开/分享，经 `FileOpenProvider` 的 `local` URI 安全暴露存储根目录内文件）；
   - `FlowDownloads.java`：意图条里粘贴 `http(s)` 链接直接下载；先 Range 探测，服务器支持时拆 4 连接并行拉取，
@@ -23,11 +30,13 @@
   - `HubService.java` 前台服务：自动重连、发送队列、离线暂存续传、收件保存、中转站列表与广播；
   - `HubOverlay.java` 液态玻璃悬浮小窗（`TYPE_APPLICATION_OVERLAY`）：收起是 68dp「终 · 拖入」圆泡，
     展开是最近条目卡片；接收跨应用拖入/分享，未配对、未连电脑也先放进中转站；
-  - `MainActivity.java`：光流主界面。顶部一条命令胶囊（左设备胶囊、中搜索/链接输入、右搜索光球），
-    下方连续玻璃文件板；底部悬浮流转条（连接状态、实时下载/待发状态、手势开关），点开是流转控制台
+  - `MainActivity.java`：光流主界面。顶部透明命令胶囊（左设备胶囊、中搜索/链接输入、右搜索光球），
+    下方透明文件列表直接浮在极光上；底部悬浮流转条（连接状态、实时下载/待发状态、手势开关），
+    向下滚动时收起为右下 52dp 玻璃小胶囊、向上/点击展开；点开是磨砂玻璃流转控制台
     （连接/电脑文件、正在流转、下载、后台手势与悬浮窗开关、设置）；长按文件拖出六目标光环；
-  - `FolderPickerActivity.java`：移动/复制的玻璃文件夹选择页；
-  - `RemoteActivity.java` / `ShareActivity.java`：只读浏览电脑文件、系统分享入口；
+    所有操作单/确认/输入/配对/加载均为自绘玻璃弹层，不使用 AlertDialog / ProgressDialog / Switch / Toast / Ripple；
+  - `FolderPickerActivity.java`：移动/复制的透明玻璃文件夹选择页；
+  - `RemoteActivity.java` / `ShareActivity.java`：只读浏览电脑文件的透明玻璃页、系统分享入口；
   - `GestureActivity.java`：前台横屏手势页（默认后置相机、可切前置；只画跟手小圆点，不显示相机画面）；
   - `GestureOverlayService.java`：后台手势前台服务（`foregroundServiceType="camera"`）：开启后切到其他应用仍继续用相机认手，
     顶部显示可拖动玻璃状态条（带 × 停止），只发标量手势事件；
@@ -45,19 +54,23 @@
 
 需要 JDK 17+、Android SDK（platforms，build-tools，platform-tools），以及 `libs/` 下的 BouncyCastle jar。
 脚本自动找 SDK/JDK，用 aapt2 → javac → d8 → aapt add classes.dex → zipalign → apksigner（debug keystore）
-产出 `zhong-hub.apk`（v0.4.0，versionCode 4）。
+产出 `zhong-hub.apk`（v0.5.0，versionCode 5）。
 
 ```powershell
 pwsh android/build.ps1
 ```
 
-## 光流界面（v0.4.0）怎么用
+## 光流界面（v0.5.0）怎么用
 
+0. **v0.5.0 变化**：动态极光背景 + 真透明文件列表；弹层/控制台背后用当前画面做真实磨砂；
+   全自绘 iOS 风格开关、操作单、确认卡、输入单、配对卡、加载弧与玻璃提示；弹簧动效覆盖转场、按压、开关、
+   光环错峰弹出、滚动收起/展开流转条。修复：扩展 MIME 表（Office/压缩包/字体/字幕/mkv/mov/heic 等），
+   本地 URI 改用标准百分号编码，行整行可点（不再被行尾 `⋯` 阻断），授权返回后自动刷新目录。
 1. **一条命令胶囊**：打开就是文件列表，没有四页签。左胶囊选设备（手机存储 / 存储卡 / 全部设备 / 已配对电脑）；
-   中间输入文件名即时筛选；**粘贴 `http(s)` 链接**，下方立刻出下载卡，点「下载」开始多线程下载，
+   中间输入文件名即时筛选；**粘贴 `http(s)` 链接**，下方立刻弹出下载卡，点「下载」开始多线程下载，
    进度和速度直接显示在底部流转条，文件落到 `Download/终下载`。
-2. **连续文件板**：玻璃大板承载所有行，发丝线分隔，不再一行一张卡片。点文件夹进入、点文件打开；
-   行尾 `⋯` 是完整操作菜单。
+2. **透明文件列表**：不再有大块白板，文件行直接浮在流动极光上；点文件夹进入、点文件打开；
+   行尾 `⋯` 是完整操作菜单，整行本身也可直接点击打开（不会被子控件抢走点击）。
 3. **长按拖出光环**：长按文件，整屏变暗，下方亮起六个光点——
    **电脑（松手即传，离线自动进中转站）· 暂存（只进中转站）· 移动 · 转格式 · 分享 · 删除**；
    拖到光点松手即执行，不再层层点菜单。转格式支持图片 PNG/JPEG/WebP 和文本 UTF-8/GBK；
@@ -84,6 +97,6 @@ pwsh android/build.ps1
 
 ## 状态
 
-协议层 JVM 互通测试通过；`GestureLogicTest` 合成帧测试通过；APK v0.4.0 编译与 debug 签名通过；
+协议层 JVM 互通测试通过；`GestureLogicTest` 合成帧测试通过；APK v0.5.0 编译与 debug 签名通过；
 尚未在真机/模拟器上运行界面、多线程下载、图片/文本转换、相机采集、后台手势与悬浮窗拖拽
 （不同手机的相机方向/肤色阈值、各家 ROM 的悬浮窗与跨应用拖拽权限需真机再校；下载服务器 Range 兼容性需真实网络再验）。
