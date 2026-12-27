@@ -60,9 +60,7 @@ impl Plugin {
         // 这是沙箱的结构性保证，而不是「约定插件不要做坏事」。
         let linker = Linker::<()>::new(&engine);
         let instance = linker
-            .instantiate(&mut store, &module)
-            .map_err(|e| PluginError::Compile(e.to_string()))?
-            .start(&mut store)
+            .instantiate_and_start(&mut store, &module)
             .map_err(|e| PluginError::Compile(e.to_string()))?;
 
         verify_abi(&instance, &mut store)?;
