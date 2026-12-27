@@ -2,7 +2,7 @@
 name = "fmnr-share"
 version.workspace = true
 edition.workspace = true
-rust-version = "1.99"
+rust-version = "1.101"
 license.workspace = true
 repository.workspace = true
 

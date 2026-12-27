@@ -64,7 +64,7 @@
 
 ## 构建与运行
 
-需要 **Rust 1.99+**（用当前 stable）。
+需要 **Rust 1.101+**（用当前 stable）。
 
 ```sh
 cargo build --workspace            # 全量构建
