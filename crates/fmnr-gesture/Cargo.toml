@@ -1,0 +1,10 @@
+[package]
+name = "fmnr-gesture"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "终 · 轻量摄像头手势核心：只认手掌与握拳，先遮除人脸，不保存任何画面"
+
+[target.'cfg(target_os = "windows")'.dependencies]
+nokhwa = { version = "0.10.11", default-features = false, features = ["input-msmf"] }
