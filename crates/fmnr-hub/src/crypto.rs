@@ -42,7 +42,7 @@ pub struct Identity {
 impl Identity {
     pub fn generate() -> Self {
         Self {
-            signing: SigningKey::generate(&mut OsRng),
+            signing: SigningKey::from_bytes(&random32()),
         }
     }
 
@@ -132,7 +132,7 @@ pub struct ClientHandshake {
 impl ClientHandshake {
     pub fn start(identity: &Identity, name: &str) -> (Self, Vec<u8>) {
         let client_random = random32();
-        let eph = XSecret::random_from_rng(OsRng);
+        let eph = XSecret::from(random32());
         let (dk, ek) = MlKem768::generate_keypair();
         let mut hello = Vec::with_capacity(1400);
         hello.extend_from_slice(&VERSION.to_be_bytes());
@@ -277,7 +277,7 @@ impl ServerHello {
         }
 
         let server_random = random32();
-        let eph = XSecret::random_from_rng(OsRng);
+        let eph = XSecret::from(random32());
         let x_ss = eph.diffie_hellman(&XPublic::from(cx_arr)).to_bytes();
         let ek_key: Key<EncapsulationKey> = ek_b
             .try_into()
