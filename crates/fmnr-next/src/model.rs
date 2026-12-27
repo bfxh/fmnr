@@ -536,6 +536,9 @@ mod tests {
     #[test]
     fn volume_root_finds_drive_or_slash() {
         let r = volume_root(Path::new("/home/me/x"));
+        #[cfg(windows)]
+        assert_eq!(r, PathBuf::from(r"C:\"));
+        #[cfg(not(windows))]
         assert_eq!(r, PathBuf::from("/"));
     }
 }

@@ -348,11 +348,11 @@ public final class GestureVision {
                 }
             }
             if (count < 8) return 0;
-            float thr = (sum / count) * (1.16f + Math.max(0f, 1f - sens) * 0.06f);
+            float threshold = (sum / count) * (1.16f + Math.max(0f, 1f - sens) * 0.06f);
             long high = 0;
             int highs = 0;
             for (int i = 0; i < 48; i++) {
-                if (radial[i] > thr) {
+                if (radial[i] > threshold) {
                     high |= (1L << i);
                     highs++;
                 }

@@ -337,7 +337,7 @@ mod tests {
         let p = Path::new("/home/me/docs");
         let crumbs = breadcrumb(p);
         assert_eq!(crumbs.last().unwrap().1, p);
-        assert_eq!(crumbs.first().unwrap().0, "/");
+        assert_eq!(crumbs.first().unwrap().0, std::path::MAIN_SEPARATOR_STR);
     }
 
     #[test]

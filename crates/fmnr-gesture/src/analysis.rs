@@ -354,8 +354,8 @@ impl FrameAnalyzer {
         if count < 8.0 {
             return 0;
         }
-        let thr = (sum / count) * (1.16 + (1.0 - sens).max(0.0) * 0.06);
-        let high: Vec<bool> = self.radial.iter().map(|&r| r > thr).collect();
+        let threshold = (sum / count) * (1.16 + (1.0 - sens).max(0.0) * 0.06);
+        let high: Vec<bool> = self.radial.iter().map(|&r| r > threshold).collect();
         if high.iter().all(|&b| b) || high.iter().all(|&b| !b) {
             return 0;
         }
