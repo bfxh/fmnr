@@ -126,7 +126,7 @@ dependencies = [
  "ndk-context",
  "ndk-sys 0.6.0+11769913",
  "num_enum",
- "thiserror 2.0.24",
+ "thiserror 2.0.28",
 ]
 
 [[package]]
@@ -1598,7 +1598,7 @@ dependencies = [
  "futures",
  "sevenz-rust2",
  "tar",
- "thiserror 2.0.24",
+ "thiserror 2.0.28",
  "tokio",
  "zip",
 ]
@@ -1632,7 +1632,7 @@ dependencies = [
  "futures",
  "serde",
  "serde_json",
- "thiserror 2.0.24",
+ "thiserror 2.0.28",
  "tokio",
 ]
 
@@ -1692,7 +1692,7 @@ dependencies = [
  "futures",
  "serde",
  "serde_json",
- "thiserror 2.0.24",
+ "thiserror 2.0.28",
  "tokio",
 ]
 
@@ -1720,7 +1720,7 @@ dependencies = [
 name = "fmnr-pkg"
 version = "0.1.0"
 dependencies = [
- "thiserror 2.0.24",
+ "thiserror 2.0.28",
  "tracing",
  "windows 0.62.2",
 ]
@@ -1731,7 +1731,7 @@ version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
- "thiserror 2.0.24",
+ "thiserror 2.0.28",
  "wasmi",
  "wat",
 ]
@@ -1745,7 +1745,7 @@ dependencies = [
  "futures",
  "russh",
  "russh-sftp",
- "thiserror 2.0.24",
+ "thiserror 2.0.28",
  "tokio",
  "tracing",
 ]
@@ -2630,7 +2630,7 @@ dependencies = [
  "jni-sys 0.4.1",
  "log",
  "simd_cesu8",
- "thiserror 2.0.24",
+ "thiserror 2.0.28",
  "windows-link 0.100.0",
 ]
 
@@ -3042,7 +3042,7 @@ dependencies = [
  "spirv",
  "strum",
  "termcolor",
- "thiserror 2.0.24",
+ "thiserror 2.0.28",
  "unicode-xid",
 ]
 
@@ -3135,7 +3135,7 @@ dependencies = [
  "nokhwa-bindings-windows",
  "nokhwa-core",
  "paste",
- "thiserror 2.0.24",
+ "thiserror 2.0.28",
 ]
 
 [[package]]
@@ -3157,7 +3157,7 @@ checksum = "b1cba20bebd3bd9ae22f9273ade5bbe49da3e047c8512b53fbaf8b4b9c80d496"
 dependencies = [
  "bytes",
  "image",
- "thiserror 2.0.24",
+ "thiserror 2.0.28",
 ]
 
 [[package]]
@@ -3623,7 +3623,7 @@ dependencies = [
  "log",
  "rand 0.10.5",
  "sha2 0.11.3",
- "thiserror 2.0.24",
+ "thiserror 2.0.28",
  "tokio",
  "windows 0.62.2",
  "windows-strings 0.5.1",
@@ -4149,7 +4149,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "60dc65c0ff1a7ae1294b0c67b9f14baf70b644404010370171787bfac1038fc0"
 dependencies = [
  "libredox",
- "thiserror 2.0.24",
+ "thiserror 2.0.28",
 ]
 
 [[package]]
@@ -4327,7 +4327,7 @@ dependencies = [
  "ssh-encoding",
  "ssh-key",
  "subtle",
- "thiserror 2.0.24",
+ "thiserror 2.0.28",
  "tokio",
  "typenum",
  "universal-hash 0.6.1",
@@ -4360,7 +4360,7 @@ dependencies = [
  "log",
  "serde",
  "serde_bytes",
- "thiserror 2.0.24",
+ "thiserror 2.0.28",
  "tokio",
  "tokio-util",
  "wasm-bindgen-futures",
@@ -4808,7 +4808,7 @@ dependencies = [
  "log",
  "memmap2",
  "rustix 1.1.7",
- "thiserror 2.0.24",
+ "thiserror 2.0.28",
  "wayland-backend",
  "wayland-client",
  "wayland-csd-frame",
@@ -5099,11 +5099,11 @@ dependencies = [
 
 [[package]]
 name = "thiserror"
-version = "2.0.24"
+version = "2.0.28"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c21300cb2a837045128c2d4c73955e9e85128ad08d789c1b41c24ee1b116d8d6"
+checksum = "4dc5c747d4823c24c0773989248e657999da4f3e6eba09d54d797c5f3f74dced"
 dependencies = [
- "thiserror-impl 2.0.24",
+ "thiserror-impl 2.0.28",
 ]
 
 [[package]]
@@ -5119,13 +5119,14 @@ dependencies = [
 
 [[package]]
 name = "thiserror-impl"
-version = "2.0.24"
+version = "2.0.28"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a34eeede7ab47a68da2c8682932c532f95f05d48040854615b1abea0beb3f2a1"
+checksum = "285a655135c72c8fd80c76908cedb9aeff76faef0b3dc113efee16578a50aa0d"
 dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.11",
+ "unicode-ident",
 ]
 
 [[package]]
@@ -5228,9 +5229,9 @@ checksum = "fd3ca314f692efd6c868f8408f53fe444634a845f96c028b97d35f6a1f79f0ee"
 
 [[package]]
 name = "tokio"
-version = "1.55.0"
+version = "1.55.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ecb21a858e7bdbe77dd1bc4a733743458aa1264d26f127ee7de297c57de2af1e"
+checksum = "a24fcb985fb3225094813ef0a31bf46ac93c9cae3c875f0930cf111b55c347ec"
 dependencies = [
  "bytes",
  "libc",
@@ -6033,7 +6034,7 @@ dependencies = [
  "raw-window-handle",
  "rustc-hash 1.1.0",
  "smallvec",
- "thiserror 2.0.24",
+ "thiserror 2.0.28",
  "wgpu-hal",
  "wgpu-types",
 ]
@@ -6072,7 +6073,7 @@ dependencies = [
  "renderdoc-sys",
  "rustc-hash 1.1.0",
  "smallvec",
- "thiserror 2.0.24",
+ "thiserror 2.0.28",
  "wasm-bindgen",
  "web-sys",
  "wgpu-types",
